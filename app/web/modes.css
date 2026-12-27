@@ -1,0 +1,27 @@
+.no-video .actions [data-action=import]{display:none!important}
+.mode-card,.mode-option{display:flex;align-items:center;gap:14px;border:1px solid #d4e6dd;background:#edf6ef;color:#215e50;padding:16px;border-radius:16px;margin:14px 0}
+.mode-card div,.mode-option span{flex:1;min-width:0}
+.mode-card b,.mode-option b{font-size:16px;display:block;line-height:1.5}
+.mode-card small,.mode-option small{display:block;font-size:13px;color:#605549;line-height:1.65;margin-top:5px;overflow-wrap:anywhere}
+.mode-card .btn{flex-shrink:0;background:#fff;border-color:#dce7dd;color:#256458}
+.mode-option{width:100%;text-align:left;background:white;border-color:#e7ddd1;color:#392b23;transition:border .15s}
+.mode-option:hover,.mode-option:focus-visible{border-color:#c34314}
+.mode-option.chosen{background:#eaf4ec;border-color:#cee1d6;color:#185d50}
+.mode-option .ico{width:22px;height:22px;color:#a74924}
+.mode-option .ico:last-child{color:#937e70;width:17px}
+.mode-option em{font-size:12px;font-style:normal;border:1px solid #b9dbcb;vertical-align:middle;padding:2px 8px;border-radius:20px;margin-left:5px}
+.mode-page p{font-size:14px;line-height:1.75;margin:9px 0 15px;color:#6b594c}
+.mode-page .hint{font-size:13px;color:#735f50}
+.mode-page label{display:block;margin:12px 0;font-size:14px;font-weight:600}
+.mode-page input,.mode-page select,.mode-page textarea{display:block;min-width:0;width:100%;font-weight:400;margin:6px 0 0;border-radius:10px;border:1px solid #e7dacf;padding:11px;font-size:15px;background:#fffdf9;overflow-wrap:anywhere;word-break:break-all}
+.mode-page textarea{line-height:1.65;margin-bottom:16px;resize:vertical}
+.mode-page input:focus,.mode-page textarea:focus{border-color:#16705e;outline:2px solid #d5e6dc}
+.mode-page .switches{display:grid;grid-template-columns:1fr 1fr;margin:0 0 17px}
+.mode-page .cluster{margin:18px 0 5px}
+.mode-page .error{margin-top:15px;overflow-wrap:anywhere}
+.device-book code{overflow-wrap:anywhere}
+@media(max-width:450px){.mode-card{padding:13px;gap:9px}.mode-card .btn{padding:7px 10px}.mode-card .btn .ico{display:none}.mode-page .cluster{gap:8px}.mode-option{padding:13px;gap:10px}.mode-option small{font-size:13px}.mode-card small{font-size:12px}}
+
+.mode-option,.mode-card small{white-space:normal}
+.mode-option span{display:block}
+.mode-page .cluster .btn{white-space:normal;min-width:0}

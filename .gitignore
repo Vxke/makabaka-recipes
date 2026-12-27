@@ -1,0 +1,14 @@
+# 个人菜谱数据、自动备份、云端镜像快照、可信设备与明文模型配置（严禁提交）
+/data/
+data/
+
+# 本地便携 Node.js 运行时二进制（92 MB，保留在本机磁盘供 .cmd 使用，不入库）
+/runtime/
+runtime/
+
+# 操作系统与编辑器临时文件
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+*.tmp

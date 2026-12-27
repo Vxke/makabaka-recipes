@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fffdf9">
+<title>玛卡巴卡菜谱</title>
+<link rel="icon" href="/images/pot.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/organize.css">
+<link rel="stylesheet" href="/tips.css">
+<link rel="stylesheet" href="/prompts.css">
+<link rel="stylesheet" href="/records.css">
+<link rel="stylesheet" href="/cook.css">
+<link rel="stylesheet" href="/offline.css">
+<link rel="stylesheet" href="/sync.css">
+<link rel="stylesheet" href="/reader.css">
+<script defer src="/icons.js"></script>
+<link rel="stylesheet" href="/modes.css">
+<script defer src="/modes.js"></script>
+<script defer src="/app.js"></script>
+<script defer src="/phone.js"></script>
+<script defer src="/offline.js"></script>
+<script defer src="/sync-ui.js"></script>
+<script defer src="/automatic.js"></script>
+<script defer src="/organize.js"></script>
+<script defer src="/tips.js"></script>
+<script defer src="/prompts.js"></script>
+<script defer src="/records.js"></script>
+<script defer src="/cook.js"></script>
+<script defer src="/reader-ui.js"></script>
+</head>
+<body>
+<header>
+ <div class="wrap nav">
+  <button class="logo" data-action="home"><img src="/images/pot.svg" alt="">玛卡巴卡菜谱</button>
+  <nav aria-label="菜谱切换">
+   <button class="active" data-action="home"><i data-icon="book-open"></i><span id="nav-title">菜谱本</span></button>
+   <button data-action="favorites"><i data-icon="heart"></i>我的收藏</button>
+   <button data-action="tips" aria-label="通用注解库" title="通用注解库"><i data-icon="lightbulb"></i>注解库</button>
+   <button data-action="reader-journal" class="reader-only" aria-label="我的实践记录"><i data-icon="notebook-pen"></i>实践记录</button>
+  </nav>
+  <div class="utilities">
+   <span class="reader-only reader-tag">普通用户</span>
+   <button data-action="connection" class="status" title="设备与存储"><span></span><b>连接中</b></button>
+   <button data-action="settings" class="gear" aria-label="设置" title="设置"><i data-icon="settings"></i></button>
+  </div>
+ </div>
+</header>
+<main class="wrap" id="home" hidden>
+ <div id="offline-banner" hidden></div>
+ <section class="hero">
+  <div class="cloth"></div>
+  <img class="chef" src="/images/chef.webp" alt="">
+  <div class="welcome">
+   <h1>今天吃点<span>什么<svg viewBox="0 0 104 13" aria-hidden="true"><path d="M3 10Q44 -1 101 6Q55 4 19 11" stroke="#ffad39" stroke-width="4" fill="none" stroke-linecap="round"/></svg></span>？</h1>
+   <div class="lookup">
+    <label class="search"><i data-icon="search"></i><input type="search" id="query" aria-label="搜索菜谱" placeholder="搜索菜名、食材或步骤标注…" maxlength="120" autocomplete="off"></label>
+    <button class="random" data-action="random" aria-label="随机选一道菜"><i data-icon="dice-5"></i>随机选菜</button>
+   </div>
+  </div>
+ </section>
+ <section class="catalog">
+  <div class="heading">
+   <h2 id="collection">全部菜谱</h2><span id="count" aria-live="polite"></span>
+   <div class="actions">
+    <button class="manage-start" data-action="multi" title="批量管理" aria-label="批量管理"><i data-icon="list-checks"></i><span>批量管理</span></button>
+    <button class="btn video" data-action="import"><i data-icon="circle-play"></i>视频导入</button>
+    <button class="btn primary" data-action="new"><i data-icon="plus"></i>新建菜谱</button>
+   </div>
+  </div>
+  <div class="toolbar">
+   <div class="filters" aria-label="菜谱分类"></div>
+   <button class="edit-groups" data-action="categories" title="管理分类" aria-label="管理分类"><i data-icon="tags"></i><span>管理分类</span></button>
+   <label class="sort"><i data-icon="arrow-down-wide-narrow"></i><select id="sort" aria-label="菜谱排序">
+     <option value="manual">手动排序</option>
+     <option value="new">最近添加</option><option value="updated">最近修改</option><option value="fast">用时最短</option><option value="easy">难度最低</option><option value="title">菜名排序</option>
+   </select><i data-icon="chevron-down"></i></label>
+  </div>
+  <div id="grid" class="grid"></div>
+  <div id="multi" hidden></div>
+ </section>
+</main>
+<div class="start" id="start" aria-live="polite">正在打开菜谱本…</div>
+<dialog id="panel" aria-labelledby="modal-title"></dialog>
+<dialog id="confirm" aria-labelledby="confirm-title"></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

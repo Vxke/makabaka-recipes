@@ -1,0 +1,106 @@
+/* Public recipes use the original warm palette. Local-only annotations have
+   a matching notebook glyph and a separate teal treatment in every view. */
+body:not(.reader) .reader-only,
+.reader :is(.heading .actions,.edit-groups,.card-menu,nav [data-action=tips]){display:none!important}
+.reader .card .tile,.reader .grid .tile{cursor:pointer}
+.reader .nav{gap:clamp(18px,3vw,52px)}
+.reader .utilities{gap:14px}
+.reader-tag{color:#26695c;background:#e7f2eb;border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.reader-pair-hint{font-size:13px;margin:13px 0 5px;text-align:left;color:#73583c;padding:10px 14px;background:#fff5e6;border-radius:12px}
+.reader-codes{display:grid;gap:10px;margin:14px 0}
+.reader-codes>div{border-radius:13px;padding:11px 16px;background:#fff0e3;color:#70361a}
+.reader-codes>div:first-child{background:#eaf5ef;color:#22624d}
+.reader-codes>div:first-child strong{color:#22624d}
+.reader-codes .row{font-weight:600;justify-content:space-between;gap:6px;margin:0}
+.reader-codes .row strong{font-size:23px;letter-spacing:.08em}
+.reader-codes>div p{font-size:13px;line-height:1.65;margin:4px 0 2px;color:inherit}
+.reader-settings .cluster{margin-top:14px}
+.reader-settings h3{font-size:18px}
+.reader .rec-summary .btn{height:40px}
+.reader .rec-summary>button:first-child{padding-block:4px;row-gap:3px}
+.reader .rec-summary b{white-space:nowrap}
+.reader .rec-tools button{height:44px}
+.reader .rec-tools [data-action=rec-target]{color:#22695a}
+.reader .step>div,.reader .step{min-width:0;overflow-wrap:anywhere}
+.reader-note{color:#245f54;background:#e8f4ee;border-radius:12px;padding:8px 13px 13px;margin-top:10px;overflow-wrap:anywhere;scroll-margin-block:90px}
+.reader-note-head,.reader-note strong,.reader-tools,.reader-entry-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.reader-note-head{justify-content:space-between;row-gap:0}
+.reader-note strong{font-size:13px;font-weight:700}
+.reader-note strong>.ico{width:16px;height:16px}
+.reader-note p{font-size:15px;color:#213e33;line-height:1.75;white-space:pre-wrap}
+.reader-tools,.reader-entry-links{column-gap:12px;justify-content:flex-end}
+.reader-tools button,.reader-entry-links button,.reader-archive [data-action=reader-unfavorite]{min-height:42px;color:#286858;gap:4px;font-size:13px;font-weight:600}
+.reader-tools :is([data-action=reader-remove],[data-action^=reader-forget-]){color:#96402e}
+.reader-tools .ico,.reader-add .ico,.reader-entry-links .ico{width:15px;height:15px}
+.reader-add{font-size:14px;font-weight:600;gap:4px;min-height:42px;margin:4px 0 -9px;color:#26695c;padding:0 4px;border-radius:10px}
+.reader-add:hover{background:#edf7f1}
+.ck-recipe .reader-note{padding:13px 16px;margin-top:14px}
+.ck-recipe .reader-note strong{font-size:.88em;margin-bottom:5px}
+.ck-recipe .reader-note p{font-size:1em}
+.reader-unmatched{margin:15px 0 22px;background:#fff3e0;border-radius:14px;padding:14px;color:#774514}
+.reader-unmatched h3{font-size:16px;margin:0 0 4px}
+.reader-unmatched>p{font-size:14px}
+.reader-unmatched .reader-note{background:white}
+.reader-origin{font-size:14px;line-height:1.7;color:#665944;white-space:pre-wrap;margin:7px 0 10px}
+#reader-note .reader-origin{background:#f7f4ee;padding:10px 12px;border-radius:10px}
+#reader-note label{margin-top:16px}
+#reader-note textarea,#reader-note select{scroll-margin-block:100px}
+#reader-note select{max-width:100%;text-overflow:ellipsis}
+.reader-privacy{color:#295d50;font-size:14px;line-height:1.65;margin:2px 0 16px;display:flex;align-items:flex-start;gap:8px}
+.reader-privacy>.ico{width:17px;height:17px;margin-top:3px}
+#reader-note .reader-privacy{margin:8px 0 0;font-size:13px}
+.reader-entry{margin:12px 0;border-radius:15px;border:1px solid var(--edge);background:white;overflow:hidden}
+.reader-entry .cover{width:66px;aspect-ratio:1;border-radius:11px;flex:none}
+.reader-entry .cover .placeholder{width:40px;height:40px;margin-top:13px}
+.reader-open{display:flex;width:100%;gap:13px;padding:14px;white-space:normal;text-align:left}
+.reader-open:hover{background:#fffbf4}
+.reader-open>span:not(.cover){flex:1;min-width:0;display:grid;gap:4px}
+.reader-open b{font-size:16px}
+.reader-open small{color:#736656;font-size:13px}
+.reader-open span span{color:#514436;font-size:14px;line-height:1.6}
+.reader-open>.ico{color:#8d806e;width:18px}
+.reader-entry-links:not(:empty){border-top:1px dashed var(--edge);color:#286858;padding:0 14px;min-height:42px;font-size:13px}
+.reader-entry-links span{margin-right:auto}
+.reader-photo{margin-top:12px;display:block;border-radius:10px;max-height:420px;max-width:100%;object-fit:contain}
+.reader-archive .reader-note>strong{margin-bottom:6px}
+.reader-archive .reader-note{padding-bottom:0}
+.reader-archive .reader-tools{margin-top:5px}
+.reader-archive .rec-item{margin-top:14px}
+@media(max-width:940px){
+ .reader .wrap.nav{gap:16px}
+ .reader nav{gap:16px}
+ .reader .utilities{gap:8px}
+ .reader .status{display:none}
+}
+@media(max-width:760px){
+ .reader .wrap.nav{height:auto;display:grid;grid-template-columns:1fr auto;gap:0;padding-top:3px}
+ .reader .nav .logo{justify-self:start;height:55px}
+ .reader .utilities{grid-column:2;grid-row:1}
+ .reader nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;width:100%;height:44px}
+ .reader .nav nav button{display:flex;width:100%;font-size:14px;gap:6px}
+ .reader .nav nav button .ico{width:17px;height:17px}
+ .reader nav .active:after{display:block;bottom:-1px;left:12%;right:12%}
+ .reader .reader-tag{font-size:12px}
+ .reader .gear{height:42px;width:42px}
+}
+@media(max-width:420px){
+ .reader-tools{gap:10px}
+ .reader-note{padding-inline:11px}
+ .reader .rec-summary>button:first-child{gap:4px;font-size:13px}
+ .reader .detail-top .recipe-actions{flex-wrap:wrap}
+ .reader .rec-tools button{font-size:13px}
+ .reader-entry-links{gap:4px}
+ .reader-entry .cover{width:56px}
+ .reader-codes>div{padding:10px}
+ .reader-codes .row strong{font-size:21px}
+ .reader .reader-note-head strong>.ico{display:none}
+}
+@media(max-width:360px){
+ .reader .nav nav button{font-size:13px;gap:4px}
+ .reader .rec-tools [data-action=rec-target] .ico{display:none}
+ .reader-entry-links button .ico{display:none}
+ .reader-codes .row strong{font-size:19px}
+ .reader-note-head strong,.reader-tools button{font-size:12px}
+ .reader-tools .ico{width:14px;height:14px}
+ .reader-tools{gap:8px}
+}

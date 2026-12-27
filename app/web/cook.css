@@ -1,0 +1,168 @@
+/* 做饭模式将正文单独滚动，切换步骤和计时入口始终保留在手边。 */
+#panel.cook-screen[open]{
+ --ck-pad:36px;--ck-type:28px;--ck-note:18px;--ck-label:16px;
+ width:min(775px,95vw);height:min(770px,92vh);max-height:92vh;height:min(770px,92dvh);max-height:92dvh;
+ display:flex;flex-direction:column;overflow:hidden;background:#fffefa;overflow-wrap:anywhere
+}
+#panel.cook-screen[data-cook-size="0"]{--ck-type:22px;--ck-note:16px;--ck-label:15px}
+#panel.cook-screen[data-cook-size="2"]{--ck-type:36px;--ck-note:23px;--ck-label:19px}
+.cook-screen .modal-head{flex:none;padding:18px var(--ck-pad);gap:12px}
+.cook-screen .modal-head h2{flex:1;min-width:0;font-size:19px;line-height:1.45}
+.cook-screen .modal-head h2 span{display:block;font-size:13px;color:#827566;font-weight:500}
+.cook-screen .modal-head h2 b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-photo{height:48px;width:48px;flex:none;object-fit:cover;border-radius:12px;background:var(--soft)}
+.ck-size,.ck-awake{display:flex;gap:6px;align-items:center;height:40px;border-radius:11px;font-size:14px;padding:0 12px;color:#66594c;background:#f6f3ee}
+.ck-size b{font-family:Arial,sans-serif;font-weight:600;font-size:13px;letter-spacing:-.8px}
+.ck-size b span{font-size:19px}
+.ck-awake .ico{width:18px;height:18px}
+.ck-awake[data-state=on]{background:#fff1d2;color:#9f5a09}
+.ck-awake[data-state=blocked]{color:var(--muted)}
+.ck-message,.ck-alert{color:#774614;background:#fff2d2;flex:none;font-size:14px;padding:9px var(--ck-pad)}
+.ck-alert{display:flex;align-items:center;gap:9px;background:#ffdfab;color:#74370a;font-size:17px}
+.ck-alert b{min-width:0;line-height:1.45;max-height:4.35em;overflow-y:auto}
+.ck-alert button{flex:none;padding:6px 13px;font-size:14px;border-radius:8px;background:#fffdf8;margin-left:auto}
+.ck-main{flex:1;min-height:0;display:flex;flex-direction:column}
+.ck-scroll{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#e1d8cd transparent;padding:24px var(--ck-pad) 26px;flex:auto;min-height:0;outline-offset:-4px}
+.ck-heading{outline:none;font-size:22px}
+.ck-progress{padding:20px var(--ck-pad) 0;flex:none}
+.ck-progress>div{display:flex;align-items:center;justify-content:space-between}
+.ck-hint{display:none;color:#897b6e;font-size:12px}
+@media(pointer:coarse) and (min-width:350px){.ck-hint{display:block}}
+.ck-progress .ck-heading{color:var(--hot);font-size:23px;font-variant-numeric:tabular-nums;align-items:baseline}
+.ck-progress small{color:#847667;font-size:var(--ck-label);font-weight:500;margin-left:0}
+.ck-progress button{color:#766856;font-size:16px;height:40px;gap:6px}
+.ck-progress button .ico{width:18px;height:18px}
+.ck-progress progress{display:block;appearance:none;width:100%;height:6px;border:none;overflow:hidden;background:#f2ece2;border-radius:6px;accent-color:var(--accent);margin-top:10px}
+.ck-progress progress::-webkit-progress-bar{background:#f2ece2}
+.ck-progress progress::-webkit-progress-value{background:var(--accent);border-radius:6px}
+.ck-progress progress::-moz-progress-bar{background:var(--accent);border-radius:6px}
+.ck-recipe{touch-action:pan-y pinch-zoom;line-height:1.65}
+.ck-instruction{font-size:var(--ck-type);font-weight:600;white-space:pre-wrap;letter-spacing:.012em;margin-bottom:21px}
+.ck-recipe .note{font-size:var(--ck-note);padding:14px 17px;border-radius:14px;margin-top:12px;gap:11px}
+.ck-recipe .note>.ico{width:1.15em;height:1.15em;margin-top:.24em}
+.ck-recipe .tp-title{font-size:var(--ck-note)}
+.ck-recipe .tp-source,.ck-recipe .tp-badge{font-size:max(13px,calc(var(--ck-note) - 4px))}
+.ck-recipe .tp-source .ico,.ck-recipe .tp-badge .ico{width:1em;height:1em}
+.ck-recipe .tp-labels{margin-bottom:4px}
+.ck-foot{flex:none;padding:14px var(--ck-pad) calc(23px + env(safe-area-inset-bottom));background:#fffefa;border-top:1px solid var(--edge)}
+.ck-tools,.ck-arrows,.ck-finish,.ck-time-actions{display:flex;gap:12px}
+.ck-tools{margin-bottom:14px;gap:0}
+.ck-tools button{flex:1;color:#6c5845;font-size:17px;min-height:38px;font-weight:500}
+.ck-tools button+button{border-left:1px solid var(--edge)}
+.ck-tools small{padding:1px 7px;background:#f3eee6;border-radius:7px;font-size:13px}
+.ck-tools [data-cook=timer]{font-variant-numeric:tabular-nums}
+.ck-tools .ck-ticking{color:var(--hot);font-weight:700}
+.ck-foot .btn,.ck-time-actions .btn{height:58px;font-size:19px;border-radius:15px}
+.ck-arrows .btn,.ck-finish .btn,.ck-time-actions .btn{flex:1}
+.ck-arrows .btn.primary,.ck-finish .btn.primary{flex:1.5}
+.ck-return{width:100%}
+.ck-items-foot{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.ck-items-foot #ck-count{color:#665747;font-size:17px;font-weight:600}
+.ck-items-foot .btn{width:48%}
+.ck-items .ingredients{margin-top:21px;padding-inline:20px}
+.ck-items .ingredients label{padding:14px 0;gap:14px;font-size:calc(var(--ck-note) + 1px)}
+.ck-items .ingredients b{font-size:var(--ck-note);max-width:53%}
+.ck-items .ingredients input{width:22px;height:22px}
+.ck-directory button{display:flex;width:100%;align-items:center;gap:13px;border:1px solid var(--edge);border-radius:14px;padding:17px 14px;white-space:normal;line-height:1.55;text-align:left;margin-top:13px;background:#fff;font-size:var(--ck-note)}
+.ck-directory button[aria-current=step]{color:var(--hot);border-color:#fbb891;background:#fff5eb}
+.ck-directory button b{flex:none;min-width:29px;height:29px;font-size:15px;text-align:center;line-height:29px;border-radius:50%;color:#77553b;background:#f6efe8}
+.ck-directory [aria-current=step] b{background:var(--action);color:#fff}
+.ck-snippet{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:1}
+.ck-directory small{font-size:14px;font-weight:600;white-space:nowrap;color:var(--hot);font-variant-numeric:tabular-nums}
+.ck-directory small:empty{display:none}
+.ck-directory button .ico{width:17px;height:17px}
+.ck-timer{text-align:center}
+#panel .ck-sound{display:flex;align-items:center;gap:8px;justify-content:center;min-height:42px;font-size:15px;color:#6d5d50;margin:12px 0 0;cursor:pointer}
+.ck-caption{text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--ck-label);line-height:1.65;color:#796c5e;margin-top:14px}
+.ck-duration,.ck-time{display:flex;gap:18px;align-items:baseline;justify-content:center;font-size:clamp(46px,9vw,72px);font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;margin:42px 0 21px}
+#panel .ck-duration label{display:flex;align-items:baseline;gap:9px;font-size:18px;font-weight:500;color:#7b695b}
+.ck-duration input{background:#f8f5ed;appearance:textfield;width:2.6em;font-size:clamp(34px,9vw,58px);color:var(--ink);font-weight:700;border-radius:16px;border:1px solid #eee5d6;text-align:center;padding:6px 0}
+.ck-duration input::-webkit-inner-spin-button,.ck-duration input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ck-presets{display:flex;justify-content:center;gap:9px}
+.ck-manual{font-size:14px;color:#935312;margin-top:14px}
+.ck-presets button,.ck-time-list button{background:#fff5e8;height:42px;padding:0 16px;color:#9b5619;border-radius:12px;font-size:16px}
+.ck-time-status{color:#785d44;font-size:17px}
+.ck-time-actions{max-width:390px;margin:32px auto 0}
+.ck-fine{max-width:390px;font-size:14px;line-height:1.7;color:#786b5e;margin:17px auto 0}
+.ck-time-list{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:20px}
+.ck-time-list button{font-size:14px;height:38px}
+.ck-time-list .ico{width:16px;height:16px}
+.cook-screen[data-cook-view=complete] :is(.ck-size,.ck-awake){display:none}
+.ck-complete{text-align:center;padding-top:clamp(24px,6vh,55px)}
+.ck-complete h3{font-size:31px;justify-content:center;margin:22px 0 7px}
+.ck-complete h3+p{font-size:21px;font-weight:600}
+.ck-complete small{display:block;font-size:16px;color:#766655;margin-top:6px}
+.ck-plated{position:relative;width:min(35vw,181px);margin:auto}
+.ck-plated img{width:100%;aspect-ratio:1;display:block;border-radius:50%;object-fit:cover;border:6px solid #fff;box-shadow:0 4px 24px #66411622;background:var(--cream)}
+.ck-plated span{position:absolute;right:0;bottom:0;width:43px;height:43px;background:var(--green);color:white;border-radius:50%;border:4px solid #fffefa;display:grid;place-items:center}
+.ck-plated .ico{width:23px;height:23px;stroke-width:3}
+@media(hover:hover){
+ .ck-progress button:hover,.ck-tools button:hover,.ck-directory button:hover{color:var(--hot)}
+ .ck-awake:hover,.ck-size:hover,.ck-presets button:hover{color:var(--hot);background:#fff1e7}
+}
+@media(max-width:680px){
+ #panel.cook-screen[open]{width:100%;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;border-radius:0;margin:0;--ck-pad:19px;--ck-type:23px;--ck-note:17px;--ck-label:15px}
+ #panel.cook-screen[data-cook-size="0"]{--ck-type:19px;--ck-note:15px;--ck-label:14px}
+ #panel.cook-screen[data-cook-size="2"]{--ck-type:30px;--ck-note:21px;--ck-label:18px}
+ .cook-screen .modal-head{padding:calc(11px + env(safe-area-inset-top)) var(--ck-pad) 11px;gap:8px}
+ .cook-screen .modal-head h2{font-size:17px}
+ .cook-screen .modal-head h2 span{font-size:12px}
+ .ck-photo{display:none}
+ .ck-size,.ck-awake{font-size:13px;padding:0 9px;gap:4px;height:36px}
+ .ck-awake .ico{width:16px;height:16px}
+ .ck-size b{font-size:11px}
+ .ck-size b span{font-size:16px}
+ .ck-progress{padding-top:13px}
+ .ck-progress .ck-heading{font-size:21px}
+ .ck-progress button{font-size:14px}
+ .ck-progress progress{margin-top:6px}
+ .ck-scroll{padding-block:19px 24px}
+ .ck-recipe .note{padding:12px 13px;gap:8px}
+ .ck-instruction{margin-bottom:17px}
+ .ck-foot{padding:9px var(--ck-pad) calc(14px + env(safe-area-inset-bottom))}
+ .ck-tools{margin-bottom:10px}
+ .ck-tools button{font-size:15px;gap:6px}
+ .ck-foot .btn,.ck-time-actions .btn{height:54px;font-size:18px;gap:6px;padding:0 12px}
+ .ck-arrows,.ck-finish,.ck-time-actions{gap:10px}
+ .ck-directory button{gap:9px;padding:13px 10px}
+ .ck-directory button .ico{display:none}
+ .ck-items .ingredients{padding-inline:12px}
+ .ck-items .ingredients label{gap:8px}
+ .ck-items-foot #ck-count{font-size:15px}
+ .ck-duration,.ck-time{margin-top:29px}
+ .ck-time{font-size:54px}
+ .ck-presets{gap:6px}
+ .ck-presets button{font-size:14px;padding-inline:11px}
+}
+@media(max-width:380px){
+ #panel.cook-screen[open]{--ck-pad:14px}
+ .cook-screen .modal-head{gap:5px}
+ .cook-screen .modal-head h2 span{font-size:11px}
+ .ck-size,.ck-awake{padding-inline:7px}
+ .ck-awake .ico{display:none}
+ .ck-tools button{font-size:14px}
+ .ck-presets button{padding-inline:7px;font-size:13px}
+ .ck-foot .btn{font-size:16px}
+ .ck-alert{font-size:15px;gap:6px}
+ .ck-alert button{font-size:13px}
+}
+@media(max-height:550px){
+ #panel.cook-screen[open]{height:100vh;max-height:100vh;height:100dvh;max-height:100dvh}
+ .cook-screen .modal-head{padding-block:5px}
+ .cook-screen .modal-head h2 span,.ck-photo{display:none}
+ .ck-progress{padding-top:0}
+ .ck-progress progress{margin-top:0;height:4px}
+ .ck-foot{padding-block:6px calc(6px + env(safe-area-inset-bottom))}
+ .ck-foot:has(.ck-tools){display:flex;gap:8px}
+ .ck-tools{flex:1;margin:0;gap:6px}
+ .ck-arrows{flex:1;gap:6px}
+ .ck-foot .btn{height:41px;padding-inline:7px;font-size:15px}
+ .ck-tools button{font-size:14px}
+ .ck-scroll{padding-block:12px}
+ .ck-duration,.ck-time{margin:10px 0 8px}
+ .ck-time-actions{margin-top:12px}
+}
+@media(max-height:550px) and (max-width:630px){
+ .ck-foot:has(.ck-tools){display:block}
+ .ck-tools{margin-bottom:5px}
+}

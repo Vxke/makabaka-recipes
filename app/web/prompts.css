@@ -1,0 +1,58 @@
+.pt-row,.pt-row strong,.pt-mini,.pt-box summary,.pt-rules summary,.pt-head{display:flex;align-items:center;gap:7px}
+.pt-row{justify-content:space-between;min-width:0}
+.pt-mini{min-height:36px;font-size:14px;font-weight:600;color:var(--hot);padding:2px;gap:5px;border-radius:6px}
+.pt-mini .ico,.pt-row strong .ico,.pt-box .ico,.pt-rules .ico,.pt-head .ico{width:17px;height:17px}
+.pt-label{margin-top:10px}
+.pt-label #pt-count{margin-right:auto;font-size:12px;color:#83786d;font-weight:400;font-variant-numeric:tabular-nums}
+#pt-editor select{margin:3px 0 0;background-color:#fffaf2;font-weight:600;text-overflow:ellipsis}
+#pt-editor .pt-custom{margin-top:12px}
+#pt-editor #pt-body,#pt-preview textarea{font-size:15px;line-height:1.8;scrollbar-width:thin;scrollbar-color:#dcccc2 transparent;scroll-margin:85px 0;margin:3px 0 0;padding:13px 15px}
+#pt-editor #pt-body{height:clamp(160px,31vh,390px);resize:vertical}
+#pt-editor .pt-tools{margin-top:3px;justify-content:flex-start;flex-wrap:wrap;gap:4px 15px}
+.pt-tools .pt-mini{color:#74604e;font-size:13px}
+.pt-tools [data-action=pt-restore],.pt-tools [data-action=pt-delete]{margin-left:auto}
+.pt-tools .pt-mini:is(:hover,:focus-visible){color:var(--hot)}
+.pt-tools .pt-mini[data-action=pt-delete]{color:#ba3c27}
+.pt-settings .content{padding-top:14px;padding-bottom:17px}
+.pt-rules{background:#f6f3ed;border-radius:11px;margin-top:10px;overflow:hidden}
+.pt-rules summary,.pt-box summary{cursor:pointer;list-style:none;font-weight:600;font-size:14px;color:#594b40}
+.pt-rules summary{padding:11px 13px}
+.pt-rules summary span,.pt-box summary span{margin-left:auto;color:#7b6d5e;font-size:13px;font-weight:400}
+.pt-rules summary::-webkit-details-marker,.pt-box summary::-webkit-details-marker{display:none}
+.pt-rules[open] summary .ico:last-child{transform:rotate(180deg)}
+.pt-rules div{white-space:pre-wrap;font-size:14px;color:#5a5046;line-height:1.75;padding:0 14px 14px}
+#pt-editor .hint{margin-top:9px;font-size:13px}
+.pt-box{border:1px solid #efdac1;border-radius:14px;padding:5px 13px 8px;background:#fff9ef;margin-top:16px}
+.pt-box .pt-row,.pt-box .pt-mini{font-size:14px}
+.pt-box .pt-mini{font-size:13px}
+.pt-box strong .ico{color:var(--accent)}
+#pt-link{width:100%;border:1px solid #ebdfd1;border-radius:10px;padding:0 11px;height:41px;justify-content:space-between;background:#fff;font-size:14px}
+#pt-link span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pt-link b{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--hot)}
+.pt-box summary{padding-top:8px;min-height:35px;font-size:13px;color:#64554b}
+.pt-box summary span{font-size:12px}
+.pt-box details[open] summary .ico{transform:rotate(45deg)}
+#pt-notice,#pt-updated,#pt-changed{font-size:14px;margin-top:8px;color:#37714a}
+#pt-updated,#pt-changed{color:#af4319}
+.pt-head h2{margin-right:auto;font-size:18px}
+#panel.pt-full,#panel.pt-previewing{width:min(900px,96vw);height:92vh;max-height:92vh;height:92dvh;max-height:92dvh}
+#panel.pt-full :is(.pt-tabs,.footer),#panel.pt-full .pt-editor .content>:not(#pt-body),#panel.pt-previewing>:not(.pt-head,#pt-preview){display:none}
+#panel.pt-full #pt-body,#panel.pt-previewing textarea{height:calc(92vh - 120px);height:calc(92dvh - 120px);resize:none}
+#panel.pt-previewing textarea{height:calc(92vh - 212px);height:calc(92dvh - 212px);margin-top:10px}
+@media(max-width:700px){
+ #panel.pt-full,#panel.pt-previewing{width:100%;height:100vh;max-height:100vh;height:100dvh;max-height:100dvh;border-radius:0}
+ #panel.pt-full #pt-body{height:calc(100vh - 105px);height:calc(100dvh - 105px)}
+ #panel.pt-previewing textarea{height:calc(100vh - 215px);height:calc(100dvh - 215px)}
+ #pt-editor .footer .btn{padding:0 10px;font-size:14px;gap:5px}
+ #pt-editor .footer .btn .ico{width:17px;height:17px}
+ .pt-settings .content{padding-top:11px;padding-bottom:14px}
+ #pt-editor .pt-tools{justify-content:space-between;gap:2px}
+ .pt-tools .pt-mini{min-height:39px;padding:0;font-size:13px;gap:4px}
+ .pt-tools [data-action=pt-restore],.pt-tools [data-action=pt-delete]{margin-left:0}
+ .pt-tools .pt-mini .ico{width:15px;height:15px}
+ .pt-tools [data-action=pt-md] .ico,.pt-tools [data-action=pt-txt] .ico{display:none}
+ #pt-editor #pt-body{height:clamp(160px,30vh,330px);font-size:15px}
+}
+@media(max-width:440px){.pt-tabs button .ico{display:none}}
+@media(max-width:370px){.pt-tools .pt-mini .ico,#pt-editor .footer .btn .ico,.pt-box .pt-mini .ico{display:none}.pt-mini,.pt-tabs button{font-size:12px}.pt-tabs{gap:0}.pt-rules summary span{font-size:12px}#pt-editor .footer .btn{font-size:13px;padding:0 5px}}
+

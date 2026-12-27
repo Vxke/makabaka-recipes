@@ -1,0 +1,26 @@
+.offline .actions,.offline .edit-groups,.offline .card-menu,.offline nav [data-action=tips]{display:none!important}
+.offline .heart{display:inline-flex;align-items:center;justify-content:center;pointer-events:none}
+.offline .status span{background:#529078;box-shadow:0 0 0 4px #dfeee7}
+#offline-banner{display:flex;align-items:center;gap:12px;margin:8px 0 14px;border-radius:15px;padding:11px 16px;color:#895125;background:#fff0db}
+#offline-banner span{display:block;font-size:13px}
+#offline-banner button{font-size:14px;margin-left:auto;color:inherit;background:white;height:38px;padding:0 12px;border-color:#0001}
+.offline #offline-banner{background:#e6f2e9;color:#2e674b}
+.off-pair{margin:15px 0}
+#off-card{margin:15px 0 23px;padding:15px;background:#f1f6ed;border-radius:15px}
+#off-card h3{font-size:17px;margin:0}
+#off-card h3>.ico,#off-card h3 small{color:#367151}
+#off-card .cluster{margin-top:12px;gap:8px}
+#off-card .btn{height:38px;padding:0 10px;font-size:13px;gap:5px}
+#off-card .btn .ico{height:16px;width:16px}
+#off-card .off-warn{color:#a63b17;font-size:14px;margin-top:10px}
+#off-card .checkbox{margin-top:10px}
+#off-card [data-action=off-clear]{color:#a6412b}
+@media(max-width:540px){
+ #offline-banner{gap:8px;padding:10px 12px;font-size:14px}
+ #offline-banner button{font-size:13px;padding:0 9px}
+ #offline-banner span{font-size:12px}
+ #offline-banner button .ico{display:none}
+ .offline .nav{justify-content:space-between}
+}
+@media(max-width:365px){#offline-banner>.ico{display:none}}
+
