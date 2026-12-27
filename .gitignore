@@ -12,3 +12,27 @@ Thumbs.db
 Desktop.ini
 *.log
 *.tmp
+
+# 本机密钥、Android 签名与构建工具
+.env
+.env.*
+!.env.example
+local.properties
+signing/
+*.p12
+*.jks
+*.keystore
+*.key
+*.pem
+password.txt
+android-build/
+.gradle/
+*.idsig
+
+# 测试依赖、截图与临时打包目录
+node_modules/
+/build/
+/art/
+/qa*/**/*.png
+/qa*/installed/
+*.class

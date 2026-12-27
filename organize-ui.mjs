@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright-core'
+import {startServer} from './app/server.mjs'
+import {mkdirSync} from 'node:fs'
+mkdirSync('art',{recursive:true})
+const browser=await chromium.launch({executablePath:process.env.MK_CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})
+const {server,localUrl}=await startServer({memory:true})
+const api=async()=>await(await fetch(localUrl+'/api/recipes')).json()
+let p
+const failures=[]
+const launch=async mobile=>{
+ const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1360,height:980},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?2:1,reducedMotion:'reduce'})
+ page.on('pageerror',e=>failures.push(e.message))
+ page.setDefaultTimeout(3000)
+ await page.goto(localUrl);await page.locator('.tile').first().waitFor()
+ return page
+}
+const first=sel=>p.locator(sel).first()
+const action=id=>'[data-action="'+id+'"]'
+const act=async id=>await first(action(id)).click()
+const click=async sel=>await first(sel).click()
+const wait=async sel=>await first(sel).waitFor()
+const closed=async()=>await first('#panel').waitFor({state:'hidden'})
+const confirm=async()=>await click('#confirm [value=yes]')
+const rect=async el=>{const r=await el.boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2}}
+const shot=async name=>{await p.waitForTimeout(140);await p.screenshot({path:'art/org-'+name+'.png'})}
+const expectTitle=async txt=>await p.waitForFunction(t=>document.querySelector('.card-title')?.textContent===t,txt)
+try{
+ p=await launch(false)
+ const desktop=p
+ await act('categories');await act('group-new');await p.fill('#group-name','周末小炒');await click('[data-icon-value="🌶️"]');await click('#group-form .primary')
+ await wait('.group-row')
+ let c=(await api()).categories[0]
+ assert.equal(c.name,'周末小炒');assert.equal(c.icon,'🌶️')
+ await act('group-down')
+ await p.waitForFunction(id=>document.querySelectorAll('.group-row')[1]?.dataset.id===id,c.id)
+ await click('.group-row:nth-of-type(3) [data-action=group-edit]')
+ await p.fill('#group-name','周末加菜');await click('#group-form .primary');await wait('.group-row')
+ assert.equal((await api()).categories[1].name,'周末加菜')
+ await shot('collections')
+ await act('close');await closed()
+ await first('.tile').click({button:'right'});await wait('.manage-panel')
+ await act('assign')
+ await click('[data-action=pick-group][data-id="'+c.id+'"]')
+ await shot('desktop-assign')
+ await act('apply-assignment');await closed()
+ assert.deepEqual(new Set((await api()).recipes[0].categoryIds),new Set(['home',c.id]))
+ await click('[data-name="周末加菜"]');assert.equal(await p.locator('.tile').count(),1)
+ await click('[data-name="全部"]')
+ await act('multi');await act('detail');await p.locator('.tile').nth(1).click()
+ await click('#multi [data-action=assign]')
+ await click('[data-action=pick-group][data-id="'+c.id+'"]')
+ await act('apply-assignment');await closed()
+ assert.deepEqual((await api()).recipes[1].categoryIds,['quick',c.id])
+ await act('detail');await act('edit');await act('quick-category')
+ await p.fill('.quick-form input','拿手菜');await act('quick-ok')
+ await p.locator('#editor-groups button',{hasText:'拿手菜'}).waitFor()
+ await click('#editor .primary');await wait('.detail');await act('close')
+ await closed();assert.equal((await api()).recipes[0].categoryIds.length,3)
+ console.log('PASS category create/icon, move, rename, multi membership, filters, batch append, inline new')
+ const card1=await rect(first('.tile')),card2=await rect(p.locator('.tile').nth(1))
+ await p.mouse.move(card1.x,card1.y);await p.mouse.down();await p.mouse.move(card2.x,card2.y,{steps:9});await p.mouse.up()
+ await expectTitle('番茄炒蛋')
+ await p.reload();await expectTitle('番茄炒蛋')
+ await first('.card').hover();await act('manage');await act('arrange');await act('later')
+ await expectTitle('红烧肉');await closed()
+ console.log('PASS desktop drag and drop, reload, menu sorting')
+ p=await launch(true)
+ const phone=p
+ const client=await p.context().newCDPSession(p)
+ const touch=(type,pos)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:pos?[pos]:[]})
+ const a=await rect(first('.tile')),b=await rect(p.locator('.tile').nth(1))
+ const longpress=async pos=>{await touch('touchStart',pos);await p.waitForTimeout(550);await touch('touchEnd')}
+ await longpress(a);await wait('.manage-panel');await shot('mobile-menu')
+ await act('assign');await shot('mobile-assign');await act('close');await closed();await p.waitForTimeout(400)
+ await touch('touchStart',a);await p.waitForTimeout(550)
+ for(let i=1;i<=8;i++)await touch('touchMove',{x:a.x+(b.x-a.x)*i/8,y:a.y})
+ await wait('.destination')
+ await touch('touchEnd')
+ await expectTitle('番茄炒蛋')
+ assert.equal((await api()).recipes[0].id,'example-tomato')
+ await desktop.evaluate(()=>synchronize(true))
+ assert.equal(await desktop.locator('.card-title').first().innerText(),'番茄炒蛋')
+ await touch('touchStart',a)
+ for(let i=1;i<=8;i++)await touch('touchMove',{x:a.x,y:a.y-i*15})
+ await touch('touchEnd')
+ await p.waitForTimeout(500);assert.ok(await p.evaluate(()=>scrollY>0));await closed()
+ await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(350)
+ console.log('PASS simulated phone long press, menu, touch reorder, desktop sync, regular scroll')
+ await longpress(a);await wait('.manage-panel');await click('#panel [data-action=multi]');await closed();await p.waitForTimeout(380)
+ await p.locator('.tile').nth(1).tap()
+ await shot('multi')
+ await click('#multi [data-action=erase]');await click('#confirm [value=no]')
+ assert.equal((await api()).recipes.length,8)
+ await click('#multi [data-action=erase]');await confirm()
+ await p.waitForFunction(()=>document.querySelectorAll('.tile').length===6)
+ await act('categories');await act('group-erase');await confirm()
+ await p.waitForFunction(()=>document.querySelectorAll('.group-row').length===9)
+ assert.equal((await api()).recipes.length,6)
+ await act('close');await closed()
+ await p.setViewportSize({width:320,height:744})
+ assert.equal(await p.evaluate(()=>document.body.scrollWidth),320)
+ await shot('small')
+ console.log('PASS mobile multiselect, delete cancel & confirm, remove category, 320px layout')
+ assert.deepEqual(failures,[])
+} catch(e){
+ console.error(failures,await p.locator('body').innerText().catch(()=>''));await shot('failure');throw e
+}finally{await browser.close();server.closeAllConnections();server.close()}
