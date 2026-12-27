@@ -40,7 +40,7 @@ const Modes=(()=>{
  const source=()=>cloud?cfg?.url:solo?'仅保存在本设备':location.host
  const name=()=>role==='reader'?'菜谱本':'网页管理'
  const message=()=>solo?'保存到本设备，不上传。请定期导出独立备份。':cloud?
-  (role==='reader'?'菜品分类和新批注会自动同步。旧版私人资料只保存在本设备。':'手机和电脑直接与云端同步。请定期导出独立备份。'):
+  (role==='reader'?'旧版私人资料只保存在本设备。':'手机和电脑直接与云端同步。请定期导出独立备份。'):
   info?.solo?'仅这台电脑可访问，局域网配对已关闭。':'在同一家庭网络内通过电脑更新菜谱。'
  const link=()=>available||android?btn('mode-picker','切换模式','monitor'):''
  function card(){
@@ -52,7 +52,7 @@ const Modes=(()=>{
   return cloud&&pc&&role==='admin'?`<p class="hint" id="mode-backup">${esc(backupNote||'本机网页打开并完成同步后，会在电脑的 data/cloud-backups 中单独备份。')}</p>`:''
  }
  function devices(){
-  return `<div class="devices"><p class="version-label">玛卡巴卡菜谱 · 1.8.0</p>${card()}${SyncUI.tools()}
+  return `<div class="devices"><p class="version-label">玛卡巴卡菜谱 · 1.8.1</p>${card()}${SyncUI.tools()}
    ${cloud?`<h3>${ic('refresh-cw')}云端连接 · ${name()}</h3><code>${esc(source())}</code>${backupText()}
     <div class="cluster">${!Phone.isReader()?btn('mode-share','生成手机连接码','link'):''}${btn('mode-connect','重新连接')}${btn('mode-logout','退出云端')}</div>`:''}
     <p class="hint">${pc?'当前浏览器的离线内容与电脑本地菜谱本分开保存。清除浏览器数据前请导出备份。视频解析沿用本机配置。':'卸载或清除应用数据前请导出备份。视频导入请在电脑本机网页操作。'}</p></div>`
@@ -84,7 +84,7 @@ const Modes=(()=>{
    <label>手机密钥（选填，用于分享）<input id="mc-reader" type="password" autocomplete="new-password" maxlength="80" placeholder="reader_token，可稍后补填"></label>
    <label>仅在云端为空时<select id="mc-seed">${here}${seed}<option value="empty">新建空白菜谱本</option></select></label>
    <p class="hint">云端已有数据时直接连接，绝不以本地菜谱覆盖。菜谱、照片和提示词都会保存在自己的云项目中。请勿填写服务端密钥。</p>`:
-   `<p>在网页端的「设备与存储」生成手机连接码，粘贴到下方。分类和新增批注会自动同步。</p>
+   `<p>粘贴网页端「设备与存储」生成的手机连接码。旧码只能查看菜谱。连接后，首页显示「可双向同步」时就能移动分类、增删批注。</p>
    <label>手机连接码<textarea id="mc-code" required rows="4" maxlength="512" autocomplete="off" spellcheck="false" placeholder="粘贴 MKBK17. 开头的连接码"></textarea></label>
    <p class="hint">请只连接你信任的菜谱本。旧版私人批注保留在本机。</p>`}
    <p class="hint">凭据将保存在本设备。请勿在公用设备上连接。更新可能使用移动流量。</p>
@@ -213,7 +213,8 @@ const Modes=(()=>{
    if(later&&later!==local)mirror(later)
   }
  }
- return {pc,virtual,available,mode,cloud,solo,device,setup,scope,role,target,active,assertActive,request,
+ const cloudReadOnly=cloud&&role==='reader'&&cfg.mobileChanges===false
+ return {pc,virtual,available,mode,cloud,cloudReadOnly,solo,device,setup,scope,role,target,active,assertActive,request,
   picker,label,source,card,link,devices,action,open,status,video,mirror,backupText}
 })()
 globalThis.RecipeMode=Modes

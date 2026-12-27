@@ -1,15 +1,24 @@
 # 玛卡巴卡菜谱 Android 客户端
 
-版本 1.8.0（`versionCode=11`），包名 `cn.makabaka.recipes`。最低系统 Android 8.0（API 26），编译和目标 API 35。建议更新 Android 系统 WebView 后使用。
+版本 1.8.1（`versionCode=12`），包名 `cn.makabaka.recipes`。最低系统 Android 8.0（API 26），编译和目标 API 35。建议更新 Android 系统 WebView 后使用。
 
-网页端维护菜谱、分类和通用注解。手机端可以选菜、查看步骤、做饭、移动菜品分类和增删步骤批注。无需注册或选择账号。配对码和云端连接码用于连接指定的菜谱本，请只分享给可信设备。
+网页端维护菜谱、分类和通用注解。手机端可以选菜、查看步骤和做饭。无需注册或选择账号。配对码和云端连接码用于连接指定的菜谱本，请只分享给可信设备。
+
+## 先看连接状态
+
+- **可双向同步**支持在手机上移动菜品分类、添加和删除共享步骤批注。离线时先保存在本机，恢复连接后请到同步中心确认结果。
+- **只读连接**可以查看和下载菜谱更新。若需要同步分类和批注，局域网模式请使用 1.8 或更新电脑端显示的设备配对码重新配对。云端模式请向维护者索取可双向同步的手机连接码，再点「重新连接」。已配置 1.8 云端的项目无需再次升级脚本。若云端尚未支持写入，请维护者按[云端说明](../cloud/使用说明.md)升级原项目，再生成手机连接码。
+- **等待验证**表示尚未确认本次连接是否支持写入。请先检查网络和服务状态，再打开同步中心查看结果。
+- **单机模式**的数据只保存在这部手机上。请定期导出备份。
+
+应用升级不会更换原连接的权限。收到「菜谱已更新」通知也可能只表示下载了新内容，点通知可打开同步中心查看结果。
 
 ## 在手机上选菜和批注
 
 - 在左栏点分类，右栏查看菜品。可在列表和大图之间切换，手机会记住显示方式。
 - 长按菜品并拖到左栏，在目标分类上松手。也可以使用菜品的移动分类按钮。
 - 打开菜品，在对应步骤下添加批注。向左滑动一条批注会露出删除按钮，滑动本身不会删除内容。
-- 局域网和云端模式下，分类变动和新增、删除的共享步骤批注会同步给同一本菜谱的其他设备。断网时先保存在本机，重新连接后在同步中心检查结果。需要保密的内容请勿写入共享批注。
+- 双向同步时，分类变动和新增、删除的共享步骤批注会同步给同一本菜谱的其他设备。需要保密的内容请勿写入共享批注。
 
 ## 开始使用
 
@@ -55,7 +64,9 @@ APK 内置网页文件，重新启动无需从电脑下载界面。手机菜谱�
 
 ## 接口与实现
 
-前后台 WebView 的用户代理包含 `MakabakaAndroid/1.8.0 MakabakaLocal/1.8.0`，版本号来自已安装的 APK。局域网模式沿用用户填写的电脑地址作为页面来源。单机与云端使用 APK 内置的虚拟来源 `https://appassets.androidplatform.net`，选择时加载 `/?mode=solo` 或 `/?mode=cloud`，下次启动加载 `/` 由网页恢复上次使用方式。该域名的页面与资源直接从 APK 返回。对虚拟来源的局域网 API 请求会被拒绝。
+前后台 WebView 的用户代理包含 `MakabakaAndroid/1.8.1 MakabakaLocal/1.8.1`，版本号来自已安装的 APK。局域网配对继续兼容 1.8 电脑端的协议。连接的写入能力由服务端确认，不能从 APK 版本判断。
+
+局域网模式沿用用户填写的电脑地址作为页面来源。单机与云端使用 APK 内置的虚拟来源 `https://appassets.androidplatform.net`，选择时加载 `/?mode=solo` 或 `/?mode=cloud`，下次启动加载 `/` 由网页恢复上次使用方式。该域名的页面与资源直接从 APK 返回。对虚拟来源的局域网 API 请求会被拒绝。
 
 | 请求 | 行为 |
 | --- | --- |
@@ -103,12 +114,12 @@ APK 内置网页文件，重新启动无需从电脑下载界面。手机菜谱�
 .\build.ps1 -Jdk 'D:\tools\jdk-17' -Sdk 'D:\tools\android-sdk' -WebDir '..\app\web' -CreateKey
 ```
 
-仅在首次生成独立签名时使用 `-CreateKey`。本版默认产物为上一级目录中的 `android-build\makabaka-1.8.apk`。若未预设密码，脚本在 `android-build\signing` 创建 `recipe.p12` 和 `password.txt`。请分别安全备份，限制访问并避免纳入源码或分发包。也可通过进程环境变量 `MAKABAKA_KS_PASS` 提供密码，用 `-KeyStore` 和 `-KeyAlias` 指定现有密钥库及别名。
+仅在首次生成独立签名时使用 `-CreateKey`。本版默认产物为上一级目录中的 `android-build\makabaka-1.8.1.apk`。若未预设密码，脚本在 `android-build\signing` 创建 `recipe.p12` 和 `password.txt`。请分别安全备份，限制访问并避免纳入源码或分发包。也可通过进程环境变量 `MAKABAKA_KS_PASS` 提供密码，用 `-KeyStore` 和 `-KeyAlias` 指定现有密钥库及别名。
 
 发布升级版需沿用原签名并递增 `AndroidManifest.xml` 的 `versionCode`。源码不含私钥。用不同签名构建的 APK 无法直接覆盖现有版本，请勿为此卸载仍有待同步数据的应用。若有原签名和旧安装包，可运行以下命令比对签名证书、包名与版本编号。
 
 ```powershell
-.\build.ps1 -Jdk 'D:\tools\jdk-17' -Sdk 'D:\tools\android-sdk' -WebDir '..\app\web' -PreviousApk '..\android-build\makabaka-1.7.apk'
+.\build.ps1 -Jdk 'D:\tools\jdk-17' -Sdk 'D:\tools\android-sdk' -WebDir '..\app\web' -PreviousApk '..\android-build\makabaka-1.8.apk'
 ```
 
 可用 `-OutDir` 更改产物目录，或用 `-BuildTools` 与 `-AndroidJar` 分别指定独立工具目录和平台文件。

@@ -19,7 +19,10 @@ import { cloudArchive, cloudSnapshot } from './cloud-backup.mjs'
 import { applyMobileChanges } from './mobile-changes.mjs'
 
 const APP = import.meta.dirname
-const VERSION = '1.8.0'
+const VERSION = '1.8.1'
+// 1.8.1 phones still send 1.8.0 when pairing so they also work with a
+// 1.8.0 desktop. Keep the wire versions independent of this release label.
+const MOBILE_PROTOCOLS = new Set(['1.8.0', '1.8.1'])
 const SYNC_LIMIT = 256 * 1024 * 1024
 const WEB = join(APP, 'web')
 const DATA = resolve(APP, '..', 'data')
@@ -321,17 +324,18 @@ export async function startServer({ port = 0, memory = true, solo = false, examp
       fail(429, '尝试次数较多，请在一分钟后再试')
     // New clients pair only through the phone code. The second code is
     // retained for older clients; the 1.8 UI never advertises it.
+    const mobileChanges = MOBILE_PROTOCOLS.has(candidate.clientVersion)
     const role = candidate.code === readerCode ? 'reader'
-      : candidate.code === code && candidate.clientVersion !== VERSION ? 'admin' : null
+      : candidate.code === code && !mobileChanges ? 'admin' : null
     if (!role) {
       attempts.push({ ip, time: now })
       fail(401, '配对码不正确，请查看电脑上的最新配对码')
     }
     // The PIN alone chooses the role. An old client cannot keep private data
     // separate and must not be given a reader token even by accident.
-    if (role === 'reader' && ![VERSION, '1.7.0', '1.6.0'].includes(candidate.clientVersion))
+    if (role === 'reader' && !mobileChanges && !['1.7.0', '1.6.0'].includes(candidate.clientVersion))
       fail(400, '请升级至配套的 1.8 版客户端后重新配对。')
-    const result = await devices.issue(candidate, role, candidate.clientVersion === VERSION)
+    const result = await devices.issue(candidate, role, mobileChanges)
     return { ...result, libraryId: catalog.libraryId, syncTarget: target() }
   }
   async function handle(req, res) {

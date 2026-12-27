@@ -24,7 +24,9 @@ export async function invite(config){
  const reader=audience(config)
  const verified=await rpc(reader,'status')
  if(verified.empty||verified.syncTarget!==config.syncTarget||verified.libraryId!==config.libraryId)throw error('手机密钥与当前云端菜谱不匹配。')
- if(!verified.mobileChanges)throw error('手机密钥尚未升级。请在原项目执行 1.8 版 init.sql，再到网页端重新连接，填写新手机密钥。')
+ if(verified.mobileChanges!==true)throw error(verified.mobileChanges===false?
+  '当前手机密钥只允许查看。请用升级时保存的 reader_token 重新连接原项目，再生成手机连接码。':
+  '云端未返回手机写入权限。若仍使用 1.7 脚本，请先备份，在原项目执行新版 cloud/init.sql，再用返回的新手机密钥重新连接。')
  return ['MKBK17',reader.url.slice(8,28),reader.key,reader.secret].join('.')
 }
 function cleanWrite(config,action,body){
@@ -88,6 +90,9 @@ export async function connect(raw,seed,confirm){
   if(result.libraryId!==catalog.libraryId)throw error('无法确认初始化结果，请重连。')
   status=result
  }
- return {...cfg,libraryId:status.libraryId,syncTarget:status.syncTarget}
+ // A newly entered view-only code must override an older writable cache
+ // even if the phone goes offline between verification and the first pull.
+ return {...cfg,libraryId:status.libraryId,syncTarget:status.syncTarget,
+  ...(cfg.role==='reader'?{mobileChanges:status.mobileChanges===true}:{})}
 }
 

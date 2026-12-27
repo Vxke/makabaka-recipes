@@ -1,6 +1,6 @@
-# AGENTS.md — 玛卡巴卡菜谱 1.8 项目交接与开发指南
+# AGENTS.md — 玛卡巴卡菜谱 1.8.1 项目交接与开发指南
 
-本仓库为 **玛卡巴卡菜谱 1.8（Makabaka Recipes v1.8.0）** 完整源码与本机 B站只读视频解析适配器。供后续 AI 编程助手（GPT / Codex / Antigravity 等）快速接手开发。
+本仓库为 **玛卡巴卡菜谱 1.8.1（Makabaka Recipes v1.8.1）** 完整源码与本机 B站只读视频解析适配器。供后续 AI 编程助手（GPT / Codex / Antigravity 等）快速接手开发。
 
 ## 1. 技术栈与目录结构
 
@@ -34,6 +34,6 @@ Windows 日常使用双击 `单机启动.cmd`（自动拉起后台 `app/bili-ada
 
 ## 3. 关键开发红线（修改前必读）
 
-1. **保持 APK 与云端同步协议兼容**：安卓端（`玛卡巴卡菜谱-1.8.apk`）内置了 `app/web/` 静态资源并直接调用 `/api/status`、`/api/recipes`、`/api/sync` 及 Supabase `public.mkbk_sync`（`schema: 2`）。若修改服务端或 `cloud/init.sql` 数据结构，需保持向后兼容；若需更新手机端界面，须用原签名重打包 APK。
+1. **保持 APK 与云端同步协议兼容**：安卓端（`玛卡巴卡菜谱-1.8.1.apk`）内置了 `app/web/` 静态资源并直接调用 `/api/status`、`/api/recipes`、`/api/sync` 及 Supabase `public.mkbk_sync`（`schema: 2`）。若修改服务端或 `cloud/init.sql` 数据结构，需保持向后兼容；若需更新手机端界面，须用原签名重打包 APK。
 2. **设备数据隔离**。应用不设账号或角色选择。设备凭据只允许调整分类与增删步骤批注。下发到手机的公开副本严禁包含网页端的 `favorite`、`records`（实践记录与成品照）、`sourceUrl`、`promptSettings` 和 `trash`。新增菜谱字段时必须在 `server.mjs` 的 `sharedRecipe` 与 `cloud/init.sql` 的 `mkbk_private.to_reader` 同步确认公开范围。
 3. **安全边界**：外部视频链接、字幕、提示词一律视为不可信输入；禁止将用户输入拼接到 shell 命令；本地 HTTP 适配器仅限绑定 `127.0.0.1` 并严格校验出站公网 IP。

@@ -75,7 +75,7 @@ function pairPanel(){
  if(Modes.cloud)return Modes.status()
  statusLabel('等待配对','')
  if($('#pair')&&!$('#start').hidden)return
- welcome(`<h2>连接我的菜谱本</h2><p>输入电脑端「设备与存储」中的 8 位配对码</p><p class="reader-pair-hint">连接后，分类调整和步骤批注会同步到这本菜谱。</p>
+ welcome(`<h2>连接我的菜谱本</h2><p>输入电脑端「设备与存储」中的 8 位配对码</p><p class="reader-pair-hint">配对后，首页显示「可双向同步」时即可调整分类和增删步骤批注。</p>
  <form id="pair"><input required inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" aria-label="配对码" placeholder="配对码">${SyncUI.pairFields()}<div class="error" hidden></div><button class="btn primary">配对并打开</button></form>${Offline.pairNotice()}<p class="hint">${esc(location.host)}</p>${changeComputer}`)
  Offline.refresh()
 }
@@ -710,7 +710,7 @@ async function parseRecipe(){
 function devices(){
  if(Modes.device)return Modes.devices()
  const preview=info.memory
- return `<div class="devices"><p class="version-label">玛卡巴卡菜谱 · 1.8.0</p>
+ return `<div class="devices"><p class="version-label">玛卡巴卡菜谱 · 1.8.1</p>
  ${Modes.card()}${Offline.deviceCard()}${SyncUI.tools()}
  ${Background.autoStartBox()}
  ${info.local&&info.backupWarning?'<div class="error">'+esc(info.backupWarning)+'</div>':''}
@@ -809,6 +809,7 @@ async function repair(code,root=$('#pair')){
  if(existing&&!Phone.isReader()&&existing.pending.length){
   if(!await ask('旧版副本还有未同步的修改','建议先在同步中心导出整本备份，可在单机模式导入。重新配对后，原副本仍在手机里，但不会自动转入新连接。','我已备份，继续配对'))return
  }
+ // This field negotiates LAN capabilities. Original 1.8 servers require this exact value.
  const result=await api('pair','POST',{code,remember,name,clientVersion:'1.8.0'})
  token=result.token
  try{localStorage.setItem(tokenKey,token)}catch{}
@@ -900,6 +901,7 @@ async function action(b){
  if(a==='setup'){readImport();await settings('providers','import')}
  if(a==='settings'||a==='connection'){
   if(dirty&&!await ask('切换设置页？','本页未保存的修改会丢失。','放弃修改',true))return
+  if(a==='connection'&&phoneView&&Phone.isReader()&&Phone.state().local)return SyncUI.center()
   await settings(a==='settings'?'providers':'devices',formOrigin)
  }
  if(a==='backup')await backup()

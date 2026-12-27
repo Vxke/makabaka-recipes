@@ -9,7 +9,11 @@ const Phone=(()=>{
  if(Modes.role)role=Modes.role
  const active=()=>Modes.device||native||isReader()
  const labels={addStepNote:'新增步骤批注',deleteStepNote:'删除步骤批注',favorite:'修改收藏',saveRecord:'保存实践记录',removeRecord:'删除实践记录',recordToNote:'转为步骤注解',savePrompt:'保存提示词',usePrompt:'切换提示词',removePrompt:'删除模板',saveCategory:'保存分类',removeCategory:'删除分类',orderCategories:'调整分类顺序',assign:'调整菜谱分类',deleteRecipes:'移入回收站',orderRecipes:'调整菜谱顺序',saveTip:'保存通用注解',removeTip:'删除通用注解',restoreRecipe:'恢复菜谱',purgeRecipe:'彻底删除菜谱'}
- let db,lib,defaults,engine,initial,local,task,timer,conflict,target,online=false,auth=false,issue='',retry=false,locked=false
+ let db,lib,defaults,engine,initial,local,task,timer,conflict,target,online=null,auth=false,issue='',retry=false,locked=false
+ // A downloaded book alone proves read access only. Offline drafts require a
+ // previously writable copy. A live denial overrides even that cached copy.
+ let denied=Modes.cloudReadOnly,paintedAccess
+ const canChange=()=>!isReader()||!!(token&&local?.mobileChanges===true&&!denied&&(!auth||info?.mobileChanges===true))
  const time=()=>new Date().toISOString()
  const pending=label=>({label,at:time()})
  const read=key=>engine.read(db,key)
@@ -55,7 +59,9 @@ const Phone=(()=>{
  function paint(force=false){
   if(!local)return
   info={video:{},...info,authorized:true,role,local:false,offline:false}
-  if(revision!==local.id&&(force||!blocked())){
+  const access=canChange()
+  if((revision!==local.id||paintedAccess!==access)&&(force||!blocked())){
+   paintedAccess=access
    $('#start').hidden=true
    $('#start').replaceChildren()
    $('#home').hidden=false
@@ -132,7 +138,8 @@ const Phone=(()=>{
     role=nextRole
    }
    localStorage.setItem(roleKey,role)
-   auth=false;issue='';online=true
+   denied=isReader()&&result.mobileChanges!==true
+   auth=false;issue='';online=isReader()?null:true
    if(!active())return
    await ready()
    engine.rememberTarget({...result,authorized:true})
@@ -175,12 +182,14 @@ const Phone=(()=>{
   if(locked)return
   online=true;auth=status.authorized;issue=''
   if(!auth){
+   denied=true
    if(!local)pairPanel()
    return
   }
   if(status.role!==role||engine.activeRole()!==role)throw Object.assign(Error('设备身份已变更，请重新打开应用并配对。'),{identity:true})
   if(known.id!==status.libraryId||known.tag!==status.syncTarget)throw Object.assign(Error('菜谱本已更换，请核对电脑并重新配对。'),{identity:true})
   if(!status.syncHead||!status.revision)throw Error('请先核对同步版本。原内容已保留。')
+  denied=isReader()&&status.mobileChanges!==true
   info={...status,local:false}
   if(local!==prior||blocked()){retry=true;return}
   if(prior?.head===status.syncHead&&prior.remoteRevision===status.revision&&!prior.pending.length&&!prior.paused&&(!prior.personal||!!status.mobileChanges===!!prior.mobileChanges)){
@@ -191,8 +200,8 @@ const Phone=(()=>{
   const remote=lib.loadCatalog(data),head=engine.head(data)
   if(!data.revision||!remote.libraryId||status.libraryId!==remote.libraryId){retry=true;return}
   if(data.role!==role)throw Object.assign(Error('菜谱权限已变化，请重新配对。'),{identity:true})
-  if(isReader()&&prior?.pending.length&&(!data.mobileChanges||!prior.mobileChanges))
-   throw Error('请连接新版菜谱本。手机上待同步的批注和分类仍会保留。')
+  if(isReader()&&prior?.pending.length&&(denied||data.mobileChanges!==true||!prior.mobileChanges))
+   throw Error('手机上的修改仍保存在本机。请恢复双向同步后再上传。')
   if(isReader()&&!prior?.pending.length){
    const switched=prior&&prior.book.libraryId!==remote.libraryId
    if(prior&&(switched||!engine.continuous(prior,data,remote))){
@@ -282,6 +291,7 @@ const Phone=(()=>{
     if(Modes.cloud)Modes.mirror(local)
    }
   }).catch(e=>{
+   if(e.identity||e.status===401||Modes.cloud&&e.status===403)denied=true
    if(e.identity){online=true;auth=false;issue=e.message;target=null;conflict=null}
    else if(e.status===401||Modes.cloud&&e.status===403){auth=false;online=true;issue=Modes.cloud?e.message:''}
    else if(e.stale){retry=true}
@@ -356,8 +366,7 @@ const Phone=(()=>{
    lib.fail(403,'请在网页管理菜谱。')
   }
   if(phoneView&&!publicEdit)lib.fail(403,'请在网页管理菜谱。')
-  if(isReader()&&(!local.mobileChanges||info?.mobileChanges===false))
-   lib.fail(403,Modes.cloud?'请先升级云端脚本，再用新的手机连接码连接。':'请升级电脑端，在同步中心重新配对后再试。')
+  if(!canChange())lib.fail(403,'当前连接不能修改分类或批注。请在「同步与备份」查看连接状态和处理办法。')
   if(isReader()&&(target||conflict))lib.fail(409,'请先在同步中心核对待处理的修改。')
   const {book}=local
   if(path==='catalog'&&method==='POST'){
@@ -399,6 +408,7 @@ const Phone=(()=>{
   const profile=personal.loadPersonal(input,before.book.libraryId)
   if(before.pending.length)throw Error('请先同步手机上的修改，再恢复备份。')
   const restored=engine.restoredChanges(before,sharedDraft)
+  if(restored.book&&!canChange())throw Error('备份包含共享修改，请先在「同步与备份」恢复双向同步。')
   locked=true
   try{
    if(task)await task
@@ -472,12 +482,12 @@ const Phone=(()=>{
    catch{throw Error('未能清除本机配对，请重新打开应用再试。')}
    token='';target=null;conflict=null;issue=''
    Background.unpair()
-   auth=false;info={authorized:true,local:false,video:{}}
+   denied=true;auth=false;online=true;info={authorized:true,local:false,video:{}}
    if(switching){
     if(!Offline.send({type:'changeComputer'}))location.href='makabaka://disconnect'
     return
    }
-   if(local)SyncUI.center()
+   if(local){paint();SyncUI.center()}
    toast(revoked?'已断开配对':'已断开，请在电脑上核对授权')
   }finally{locked=false}
  }
@@ -487,5 +497,5 @@ const Phone=(()=>{
   run(()=>unpair(true))
  },true)
  window.addEventListener('online',()=>{if(active())schedule(100)})
- return {get active(){return active()},isReader,enterReader,orphaned:()=>isReader()&&local?snapshot().orphaned:[],state,paired,api,synchronize,poll,backup,install,undo,unpair,hasPrevious:()=>previous().then(Boolean)}
+ return {get active(){return active()},isReader,canChange,enterReader,orphaned:()=>isReader()&&local?snapshot().orphaned:[],state,paired,api,synchronize,poll,backup,install,undo,unpair,hasPrevious:()=>previous().then(Boolean)}
 })()

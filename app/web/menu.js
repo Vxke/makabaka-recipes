@@ -43,7 +43,7 @@ const PhoneMenu=(()=>{
  const connected=()=>info?.authorized&&!info.offline
  const writable=()=>connected()&&DishNotes.ready()
  const groupIcon=c=>c.icon?esc(c.icon):ic(c.id==='全部'?'layout-grid':c.id==='未分类'?'folder-open':'tag')
- const hint=()=>!connected()?'':!writable()?'重新连接后可移动分类':recipes.length?'长按菜品，拖到左侧分类':''
+ const hint=()=>!connected()?'':!writable()?'点菜品查看做法':recipes.length?'长按菜品，拖到左侧分类':''
  const targetId=id=>id==='未分类'?'':id
  const sourceId=()=>category==='全部'||category==='未分类'?'':category
 
@@ -59,13 +59,13 @@ const PhoneMenu=(()=>{
      <span class="dish-meta">${ic('clock')}${r.minutes} 分钟<i></i>${esc(r.difficulty)}<span class="dish-portions"><i></i>${r.servings} 人份</span></span>
     </span>
    </button>
-   ${connected()?`<button class="dish-move" type="button" data-move="${key}" aria-label="移动${title}的分类" title="移动分类">${ic('folder-input')}</button>`:''}
+   ${writable()?`<button class="dish-move" type="button" data-move="${key}" aria-label="移动${title}的分类" title="移动分类">${ic('folder-input')}</button>`:''}
   </article>`
  }
  function empty(){
   const searching=$('#query').value.trim(),filtered=category!=='全部'
   const title=searching?'没有找到这道菜':filtered?'分类里还没有菜品':'还没有菜谱'
-  const note=searching?'试试其他菜名或食材。':filtered&&writable()?'在全部菜谱里长按菜品，拖到这个分类。':'网页端添加菜谱后，同步到这里查看。'
+  const note=searching?'试试其他菜名或食材。':filtered&&writable()?'在全部菜谱里长按菜品，拖到这个分类。':Modes.solo?'在设置中导入菜谱备份，即可在这台设备上查看。':'网页端添加菜谱后，同步到这里查看。'
   return `<div class="empty">${ic(searching?'search':'cooking-pot')}<h3>${title}</h3><p>${note}</p>
    ${searching||filtered?btn('clear',searching?'清除筛选':'查看全部'):''}</div>`
  }
@@ -137,7 +137,7 @@ const PhoneMenu=(()=>{
  function choose(id){
   const r=recipes.find(d=>d.id===id)
   if(!r||!connected()||panel.open||busy)return
-  if(!writable())return DishNotes.settings()
+  if(!writable())return SyncUI.center()
   const source=sourceFor(id)
   const options=groups().slice(1).map(c=>{
    const present=c.id==='未分类'?!r.categoryIds.length:r.categoryIds.includes(c.id)
@@ -208,11 +208,17 @@ const PhoneMenu=(()=>{
  function begin(target,x,y,touch){
   cancel()
   const dish=target.closest('.dish-open')?.closest('.menu-dish')
-  if(!dish||busy||!writable()||panel.open||confirmBox.open||performance.now()<blockUntil)return
+  if(!dish||busy||!connected()||panel.open||confirmBox.open||performance.now()<blockUntil)return
   const g=gesture={...sourceFor(dish.dataset.key),dish,touch,x,y,startX:x,startY:y,hit:null}
   g.hold=setTimeout(()=>{
    if(gesture!==g)return
-   if(!dish.isConnected||busy||panel.open||confirmBox.open||!writable()||revision!==g.revision){cancel();return}
+   if(!dish.isConnected||busy||panel.open||confirmBox.open||revision!==g.revision){cancel();return}
+   if(!writable()){
+    cancel()
+    blockUntil=performance.now()+650
+    SyncUI.center()
+    return
+   }
    g.active=true
    g.dish.classList.add('is-held')
    home.classList.add('is-moving')

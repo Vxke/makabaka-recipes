@@ -166,15 +166,15 @@ public final class MainActivity extends Activity {
     private void setup(String previous, String error) {
         disposeBrowser();
         root.removeAllViews();
-        LinearLayout col = panel("玛卡巴卡菜谱", "在网页上管理菜谱，在手机上选菜、做饭、写批注。");
+        LinearLayout col = panel("玛卡巴卡菜谱", "在手机上选菜、跟着步骤做饭。连接后可查看是否支持双向同步。");
         if (!error.isEmpty()) add(col, text(error, 14, 0xffb43012, true), MATCH, WRAP, 14);
         add(col, action("云端模式", true, v -> openMode("cloud")), MATCH, WRAP, 22);
-        add(col, text("连接云端菜谱本。电脑关机时，手机也能同步分类和批注。", 13, GRAY, false),
+        add(col, text("使用网页端生成的手机连接码。电脑关机时也能从云端获取菜谱。", 13, GRAY, false),
             MATCH, WRAP, 7);
         add(col, action("单机模式", false, v -> openMode("solo")), MATCH, WRAP, 18);
         add(col, text("使用这部手机上的菜谱本。分类和批注只保存在本机。", 13, GRAY, false), MATCH, WRAP, 7);
         add(col, text("局域网模式", 18, INK, true), MATCH, WRAP, 28);
-        add(col, text("连到同一家庭网络，输入电脑上显示的地址。离线修改会在重连后同步。", 14, GRAY, false),
+        add(col, text("连到同一家庭网络，输入电脑上显示的地址。若提示只读，请按页面指引重新配对。", 14, GRAY, false),
             MATCH, WRAP, 7);
         EditText entry = new EditText(this);
         entry.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);

@@ -90,7 +90,7 @@ test('模拟局域网来源，配对前后权限和错误次数限制', async t 
   server.prependListener('connection', socket =>
     Object.defineProperty(socket, 'remoteAddress', { value: '192.168.1.12' }))
   const start = await api('status')
-  assert.deepEqual(start.data, { version: '1.8.0', authorized: false, local: false,
+  assert.deepEqual(start.data, { version: '1.8.1', authorized: false, local: false,
     video: { llm: false, agent: false }, code: '', urls: [] })
   assert.equal((await api('recipes')).status, 401)
   const { token } = (await api('pair', 'POST', { code })).data

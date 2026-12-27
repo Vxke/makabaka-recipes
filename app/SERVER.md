@@ -1,4 +1,4 @@
-# 玛卡巴卡菜谱 1.8 · 电脑端维护说明
+# 玛卡巴卡菜谱 1.8.1 · 电脑端维护说明
 
 ## 先选模式
 
@@ -135,7 +135,7 @@ Windows 发行包使用附带的启动脚本。开发者也可以在包含 `serv
 | `GET /api/status` | 查看 version 和授权状态。授权后返回 role、libraryId、syncTarget、syncHead、revision、remember、deviceId 和内存状态。手机连接返回 mobileChanges。仅本机可见 solo、urls、设备配对码 readerCode、供旧版兼容的 code、backupWarning 和 cli 检测结果。单机时没有配对码和局域网地址 |
 | `POST /api/cloud-backup` | 仅本机。提交 `{catalog, revision, syncTarget}`，分别为完整菜谱本、已确认云端版本 UUIDv4 和 64 位小写十六进制项目标记。成功返回 `{ok:true,memory:false}`。临时预览返回 `memory:true`，仅验证不保存。仅序列化通过校验的菜谱字段与版本信息 |
 | `GET /api/autostart`、`PUT /api/autostart` | 仅本机。读取或提交 `{"enabled":true}` 或 `{"enabled":false}`，成功返回 supported、enabled、message 和当前 port。快捷方式端口不同时另有 configuredPort。预览、平台不支持或同名冲突时查询返回 supported=false，拒绝修改 |
-| `POST /api/pair` | 提交 8 位数字字符串 code 及 `"clientVersion":"1.8.0"`。当前版使用 readerCode 作为设备配对码，1.6.0 和 1.7.0 连接此码时仅可读取。客户端提供的 role 或 mobileChanges 声明不能扩权。可选 remember 布尔值，默认 false。长期授权可填写单行 name，最多 40 个 UTF-16 码元。返回 token、role、remember、deviceId、libraryId 和 syncTarget，支持手机写入时另有 mobileChanges。临时与长期设备各限 64 个，长期授权达到上限需先撤销旧设备 |
+| `POST /api/pair` | 提交 8 位数字字符串 code 及 `clientVersion`。服务端接受 `1.8.0` 和 `1.8.1` 两个手机协议值。1.8.1 APK 为兼容旧电脑仍发送 `1.8.0`。当前版使用 readerCode 作为设备配对码，1.6.0 和 1.7.0 连接此码时仅可读取。客户端提供的 role 或 mobileChanges 声明不能扩权。可选 remember 布尔值，默认 false。长期授权可填写单行 name，最多 40 个 UTF-16 码元。返回 token、role、remember、deviceId、libraryId 和 syncTarget，支持手机写入时另有 mobileChanges。临时与长期设备各限 64 个，长期授权达到上限需先撤销旧设备 |
 | `DELETE /api/pair` | 使用当前设备的令牌解除自身配对，临时和长期授权都适用 |
 | `GET /api/devices`、`DELETE /api/devices/{id}` | 仅本机。列表 devices 含 id、name、createdAt 和 role。删除指定授权后，原令牌即失效 |
 | `GET /api/backups` | 仅本机。返回 warning 和 backups。每项包含 id、date、createdAt、size（字节）、count（菜数）、kind（daily 或 rollback） |

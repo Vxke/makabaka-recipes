@@ -55,7 +55,8 @@ final class SyncNotices {
             case "confirm": message = "请在同步中心确认要使用的菜谱本。"; break;
             case "conflict": message = cloud ? "手机和云端都有修改，请在同步中心核对。"
                 : "手机和电脑都有修改，请在同步中心核对。"; break;
-            default: message = cloud ? "手机与云端的菜谱已同步。" : "手机与电脑上的菜谱已同步。";
+            // A successful refresh can be a download on a read-only connection.
+            default: message = cloud ? "点此查看云端连接状态和同步结果。" : "点此查看局域网连接状态和同步结果。";
         }
         try {
             channels(c);
@@ -68,7 +69,7 @@ final class SyncNotices {
             PendingIntent center = PendingIntent.getActivity(c, REVIEW, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification notice = new Notification.Builder(c, channel).setSmallIcon(R.drawable.sync_notice)
-                .setContentTitle(review ? "菜谱同步需要处理" : "菜谱已同步").setContentText(message)
+                .setContentTitle(review ? "菜谱同步需要处理" : "菜谱已更新").setContentText(message)
                 .setContentIntent(center).setAutoCancel(true).setOnlyAlertOnce(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_STATUS).build();
             manager.notify(review ? REVIEW : DONE, notice);

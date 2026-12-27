@@ -16,7 +16,7 @@ const sync=async p=>{await p.evaluate(()=>Phone.poll());await p.waitForFunction(
 const state=async p=>p.evaluate(()=>{const s=Phone.state();return {online:s.online,issue:s.issue,authorized:s.auth,queue:s.local?.pending?.length,view:screen,conflicts:s.conflict?.items?.length,text:document.querySelector('#panel[open] .error')?.innerText}})
 const act=(p,id)=>p.locator('[data-action="'+id+'"]:visible').first().click()
 const start=async()=>{
- const c=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-CN',userAgent:'Android MakabakaAndroid/1.8.0 MakabakaLocal/1.8.0',extraHTTPHeaders:{'x-test-phone':'1'},reducedMotion:'reduce'})
+ const c=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-CN',userAgent:'Android MakabakaAndroid/1.8.1 MakabakaLocal/1.8.1',extraHTTPHeaders:{'x-test-phone':'1'},reducedMotion:'reduce'})
  c.setDefaultTimeout(6500)
  await c.route('**/api/**',async route=>{
   if(!net)return route.abort('internetdisconnected')
@@ -50,6 +50,7 @@ async function drag(page,x,y,toX,toY,delay=0){
  await send('touchStart',x,y)
  await page.waitForTimeout(delay)
  for(let i=1;i<=12;i++){await send('touchMove',x+(toX-x)*i/12,y+(toY-y)*i/12);await page.waitForTimeout(15)}
+ if(delay&&art)await page.screenshot({path:art+'/drag.png',animations:'disabled'})
  await send('touchEnd')
  await cdp.detach()
 }
@@ -71,6 +72,7 @@ try{
  await shot(p,'large')
  await p.reload()
  await p.waitForSelector('#grid[data-view=large] .menu-dish')
+ await p.waitForFunction(()=>Phone.state().online&&!Phone.state().syncing)
  await p.click('[data-view=list]')
  const dish=p.locator('.menu-dish').first()
  const dest=(await book()).categories.slice(0,5).find(c=>!orig.categoryIds.includes(c.id))

@@ -37,6 +37,9 @@ body.phone-menu{
  display:flex;gap:7px;min-height:44px;font-size:12px;flex:0 1 auto;color:#6d5c49
 }
 .phone-menu .status span{height:6px;width:6px;flex:none;box-shadow:none}
+.phone-menu .utilities .status.cached{color:#944614}
+.phone-menu .status.cached span{background:#c87016}
+.phone-menu .utilities .status.ok{color:#28633d}
 .phone-menu .status b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .phone-menu #home{
  display:flex;flex:1 1 0%;flex-direction:column;min-height:0;

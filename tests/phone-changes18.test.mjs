@@ -46,6 +46,36 @@ function change(snapshot) {
 }
 const annotation = () => ({ rowId: randomUUID(), text: '试一下先撒盐', title: '', source: 'personal' })
 
+test('1.8.1 服务区分手机协议与软件版本，配对、状态、快照和实际写入能力一致', async t => {
+  const { api, pair, owner } = await fixture(t)
+  const local = await api('status')
+  assert.equal(local.version, '1.8.1')
+  for (const clientVersion of ['1.6.0', '1.7.0', '1.8.0', '1.8.1']) {
+    const writable = clientVersion.startsWith('1.8.')
+    const device = await pair(clientVersion)
+    const status = await api('status', device.token)
+    const book = await api('recipes', device.token)
+    assert.equal(device.role, 'reader')
+    assert.equal(device.mobileChanges === true, writable)
+    assert.equal(status.mobileChanges, writable)
+    assert.equal(book.mobileChanges, writable)
+    assert.equal(status.version, local.version)
+    const upload = change(book)
+    const note = { ...annotation(), text: clientVersion }
+    upload.catalog.recipes[0].steps[1].notes.push(note)
+    const result = await api('sync', device.token, upload, writable ? 200 : 403)
+    if (writable) {
+      assert.equal(result.mobileChanges, true)
+      assert.equal(result.syncHistory[0], upload.attempt)
+      await api('pair', null, { code: local.code, clientVersion, role: 'admin' }, 401)
+    } else {
+      const legacy = await api('pair', null, { code: local.code, clientVersion })
+      assert.equal(legacy.role, 'admin')
+    }
+  }
+  assert.deepEqual((await owner()).recipes[0].steps[1].notes.map(n => n.text), ['1.8.0', '1.8.1'])
+})
+
 test('手机分类及批注连同回执一次提交，保护未公开字段，重试不得重复添加', async t => {
   const { api, owner, phone, view, pair } = await fixture(t)
   const original = await owner()

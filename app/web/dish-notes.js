@@ -21,25 +21,23 @@ const DishNotes=(()=>{
   'reader-archive','reader-detail','reader-journal','reader-edit','reader-remove'])
  const allowed=a=>extra.has(a)||a.startsWith('auto-')&&!['auto-read','auto-login'].includes(a)
  const message=()=>Modes.solo?' · 仅保存在本机':Phone.active?' · 已存本机，自动同步':''
- const ready=()=>!Phone.isReader()||Phone.state().local?.mobileChanges&&info?.mobileChanges!==false
+ const ready=()=>Phone.canChange()
  let draft,swipe,opened
  function settings(){
   formOrigin=''
   const device=Phone.state().local
   const legacy=device?.personal?.entries?.length
+  const status=device&&Phone.isReader()?SyncUI.stateText():null
   show('settings','设备与同步',`<div class="content devices reader-settings">
-   <p class="version-label">玛卡巴卡菜谱 · 1.8.0</p>${Modes.card()}
-   ${!ready()?upgrade():''}
+   <p class="version-label">玛卡巴卡菜谱 · 1.8.1</p>${Modes.card()}
+   ${status?`<p id="device-access">${esc(status.title+' · '+status.note)}</p>`:''}
    ${Phone.active?`<div class="cluster">${btn('sync-center','同步与备份','refresh-cw','primary')}${legacy?btn('reader-journal','旧版个人资料','notebook-pen'):''}</div>`:''}
    ${Modes.cloud?`<h3>云端菜谱本</h3><code>${esc(Modes.source())}</code><div class="cluster">${btn('mode-connect','更换连接码') }${btn('mode-logout','断开云端')}</div>`:
    Modes.solo?'<p>批注和分类只保存在这台设备。可以从电脑导出的菜谱备份导入菜品。</p>':
     `<h3>${ic('monitor')}同步电脑</h3><code>${esc(location.host)}</code>
     <div class="cluster">${Phone.active?btn('sync-pair','重新配对','smartphone'):''}${token?btn('sync-unpair','断开配对','unlink'):''}${changeComputer}</div>`}
-   <p class="hint">菜谱内容和分类名称请在网页端管理。${Modes.solo?'':'新增的批注会显示在所有连接这本菜谱的设备上。'}</p>
+   <p class="hint">菜谱内容和分类名称请在网页端管理。${Modes.solo?'':'同步后的批注会显示在所有连接这本菜谱的设备上。'}</p>
    <div class="error" hidden></div></div>`)
- }
- function upgrade(){
-  return `<p class="dish-upgrade">${Modes.cloud?'请在网页端更新云端脚本，生成新的手机连接码后重新连接。':'请使用 1.8 电脑端的设备配对码重新配对。'}连接后即可同步分类和批注。</p>`
  }
  function line(content,i,n,localId=''){
   if(!phoneView||info?.offline||!localId&&!ready())return content
@@ -54,7 +52,7 @@ const DishNotes=(()=>{
   const notes=(s.notes||[]).map((n,j)=>line(Tips.detail({notes:[n]}),i,j)).join('')
   const personal=(s.myNotes||[]).map((n,j)=>line(ReaderUI.notes({myNotes:[n]},i,true),i,j,n.id)).join('')
   const add=!phoneView||info?.offline?'':ready()?`<button type="button" class="dish-add" data-action="dish-add" data-step="${i}" aria-label="给第 ${i+1} 步添加批注">${ic('plus')}添加批注</button>`:
-   (i===0?upgrade()+btn('settings','连接设置','smartphone','plain'):'')
+   (i===0?btn('sync-center','无法批注？查看连接状态','info','plain dish-upgrade'):'')
   return simple+notes+personal+add
  }
  function back(){
