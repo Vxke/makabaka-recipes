@@ -47,7 +47,7 @@ export function commit(db,expected,changes,keepPrevious=false,resetFlight=false,
  const next={...changes,id:randomUUID()}
  const reader=next.role==='reader'
  if(reader!==(db.name===readerDb)||reader!==!!next.personal||
-    reader&&(next.pending.length||next.personal.libraryId!==next.book.libraryId))
+    reader&&(next.personal.libraryId!==next.book.libraryId||next.pending.some(item=>item.mobile!==true)))
   throw Error('身份与本机存储不一致，已阻止写入。请重新打开菜谱。')
  return new Promise((resolve,reject)=>{
   const tx=db.transaction('library','readwrite'),store=tx.objectStore('library')
@@ -66,7 +66,7 @@ export function commit(db,expected,changes,keepPrevious=false,resetFlight=false,
      store.delete('personal:'+next.book.libraryId)
     }
     if(keepPrevious&&expected){
-     if(reader)store.put(expected.personal,'previous:'+expected.book.libraryId)
+     if(reader)store.put(deviceBackup(expected),'previous:'+expected.book.libraryId)
      else store.put(expected,'previous')
     }
     if(resetFlight||!next.pending.length)store.delete('outgoing')
@@ -86,15 +86,56 @@ export function head(data){
 export function clean(book,data){
  return {book,base:book,...(device?.cloud?{chain:data.syncHistory}:{}),pending:[],last:new Date().toISOString(),remoteRevision:data.revision,head:head(data)}
 }
-// Only the public snapshot is refreshed. The private collection never goes
-// through the administrator's change queue, three-way merge or upload path.
+// The 1.6 personal overlay stays in its own store. Only the public catalog is ever merged.
 export async function readerCopy(db,prior,data,book){
  if(db.name!==readerDb||data.role!=='reader'||!book.libraryId||book.trash.length||
-    book.recipes.some(r=>r.favorite||r.records.length))throw Error('未收到普通用户的公开菜谱，已暂停更新。')
+    book.recipes.some(r=>r.favorite||r.records.length))throw Error('未收到对应的公开菜谱，已暂停更新。')
  const {emptyPersonal,reconcilePersonal}=await import('./personal.mjs')
  const prev=prior?.book.libraryId===book.libraryId?prior:null
  const saved=prev?.personal||await read(db,'personal:'+book.libraryId)||emptyPersonal(book.libraryId)
- return {...clean(book,data),role:'reader',personal:reconcilePersonal(book,saved),personalId:prev?.personalId||randomUUID()}
+ return {...clean(book,data),role:'reader',chain:data.syncHistory,mobileChanges:data.mobileChanges===true,personal:reconcilePersonal(book,saved),personalId:prev?.personalId||randomUUID()}
+}
+// Export only the device's private overlay and (when needed) the public
+// edit and common ancestor. Do not serialize connection or outgoing credentials.
+export function deviceBackup(local){
+ const {book,base,head,personal,pending}=local
+ return {type:'makabaka-personal-v1',exportedAt:new Date().toISOString(),personal,
+  ...(pending.length?{sharedDraft:{book,base,head}}:{})}
+}
+export function restoredChanges(local,draft){
+ if(!draft)return {}
+ if(!local.mobileChanges||local.pending.length)throw Error('先同步本机修改，并确认已连接新版菜谱本，再恢复备份。')
+ const fail=()=>{throw Error('备份中的修改与此菜谱本不匹配。现有内容没有改变。')}
+ const base=loadCatalog(draft.base),book=loadCatalog(draft.book)
+ if(!draft.head||!local.chain?.includes(draft.head)||book.libraryId!==local.book.libraryId||
+    !same({...base,recipes:[]},{...book,recipes:[]})||base.recipes.length!==book.recipes.length||
+    book.trash.length||!same(book.promptSettings,loadCatalog([]).promptSettings))fail()
+ for(const [i,x] of book.recipes.entries()){
+  const b=base.recipes[i]
+  const fixed=({categoryIds,category,version,updatedAt,steps,...fields})=>fields
+  if(!same(fixed(x),fixed(b))||x.favorite||x.records.length||x.sourceUrl||x.steps.length!==b.steps.length)fail()
+  for(const [j,s] of x.steps.entries()){
+   const old=b.steps[j]
+   if(s.rowId!==old.rowId||s.text!==old.text||s.note&&s.note!==old.note)fail()
+   let start=0
+   for(const n of s.notes){
+    const pos=old.notes.findIndex((v,k)=>k>=start&&same(v,n))
+    if(pos>=0){start=pos+1;continue}
+    if(!n.rowId||n.tipId||n.source!=='personal'||old.notes.some(v=>v.rowId===n.rowId))fail()
+   }
+  }
+ }
+ const merge=mergeCatalog(base,book,local.book)
+ if(merge.conflicts.length)throw Error('备份中的分类或批注与当前做法有冲突，请保留这份备份并在原设备核对。')
+ const next=loadCatalog(merge.catalog)
+ if(same(next,local.book))return {}
+ return {book:next,base:local.book,pending:[{label:'恢复分类和步骤批注',at:new Date().toISOString(),mobile:true}]}
+}
+export async function checkedReceipt(db,prior,response,attempt){
+ const receipt=readReceipt(response,prior.book.libraryId,attempt)
+ if(!prior.personal)return receipt
+ if(!response.mobileChanges)throw Error('手机同步接口已变化，未清空待同步修改。')
+ return readerCopy(db,prior,response,receipt.book)
 }
 export function readReceipt(response,id,attempt){
  const book=loadCatalog(response)
@@ -160,19 +201,31 @@ export function cloudCatalog(remote,catalog){
  return loadCatalog({...incoming,trash:[...preserved,...incoming.trash]})
 }
 export async function prepare(db,prior,data,remote,choices={}){
- if(db.name===readerDb||prior.personal||data.role==='reader')throw Error('普通用户只能接收公共菜谱。')
+ const mobile=db.name===readerDb
+ if(mobile!==!!prior.personal||mobile!==(data.role==='reader')||prior.book.libraryId!==remote.libraryId)
+  throw Error('连接或菜谱本已变更，已暂停同步。')
+ if(mobile&&(!data.mobileChanges||!prior.mobileChanges||prior.pending.some(x=>x.mobile!==true)))
+  throw Error('需要重新连接新版菜谱本，待同步修改仍保存在手机上。')
+ const received=()=>mobile?readerCopy(db,prior,data,remote):clean(remote,data)
+ const outbound=payload=>{
+  if(!mobile)return payload
+  const {promptSettings,...catalog}=payload.catalog
+  if(catalog.trash.length||catalog.recipes.some(r=>r.favorite||r.records.length||r.sourceUrl)||payload.purgeIds.length)
+   throw Error('不能上传含私人资料的手机副本。')
+  return {...payload,catalog,mobileChanges:true}
+ }
  const flight=await read(db,'outgoing')
  const current=head(data)
- if(!prior.pending.length)return {receipt:clean(remote,data)}
+ if(!prior.pending.length)return {receipt:await received()}
  let anchor=flight?.anchor
  if(flight){
   if(flight.libraryId!==remote.libraryId)return {review:true}
   if(data.syncHistory.includes(flight.attempt)){
-   if(flight.id===prior.id)return {receipt:clean(remote,data),attempt:flight.attempt}
+   if(flight.id===prior.id)return {receipt:await received(),attempt:flight.attempt}
    anchor={base:confirmedBase(flight.book,remote),skip:flight.count}
   }else if(!data.syncHistory.includes(flight.head))return {review:true}
   else if(flight.revision===data.revision&&flight.id!==prior.id){
-   return {fence:true,payload:{libraryId:remote.libraryId,revision:data.revision,attempt:attemptId(),catalog:remote,purgeIds:[]}}
+   return {fence:true,payload:outbound({libraryId:remote.libraryId,revision:data.revision,attempt:attemptId(),catalog:remote,purgeIds:[]})}
   }
  }
  const {catalog,conflicts}=mergeCatalog(anchor?.base||prior.base,prior.book,remote,choices)
@@ -183,7 +236,7 @@ export async function prepare(db,prior,data,remote,choices={}){
   purgeIds:purgeList(prior.pending.slice(anchor?.skip||0))}
  await stage(db,prior,flight,{attempt,libraryId:remote.libraryId,head:current,revision:data.revision,
     id:prior.id,book:prior.book,count:prior.pending.length,anchor})
- return {payload}
+ return {payload:outbound(payload)}
 }
 // Never transfer content or credentials until the known cookbook tag has been seen.
 // This catches address reuse. It does not replace a trusted local network.
@@ -208,13 +261,14 @@ export async function backgroundExchange(request,credentials){
   if(status.libraryId!==id||status.syncTarget!==target.tag)return 'confirm'
   if(!status.revision||!status.syncHead)return 'error'
   if(!await unchanged())return 'busy'
-  if(prior.head===status.syncHead&&prior.remoteRevision===status.revision&&!prior.pending.length)return 'idle'
+  if(role==='reader'&&prior.pending.length&&!status.mobileChanges)return 'pair'
+  if(prior.head===status.syncHead&&prior.remoteRevision===status.revision&&!prior.pending.length&&(!prior.personal||!!status.mobileChanges===!!prior.mobileChanges))return 'idle'
   const data=await request('recipes',token)
   const remote=loadCatalog(data)
   if(remote.libraryId!==id||data.role!==role||!data.revision)return 'confirm'
   if(!await unchanged())return 'busy'
   if(!continuous(prior,data,remote))return 'confirm'
-  if(role==='reader'){
+  if(role==='reader'&&!prior.pending.length){
    const next=await readerCopy(db,prior,data,remote)
    if(!await unchanged())return 'busy'
    await commit(db,prior,{...next,background:true})
@@ -228,7 +282,7 @@ export async function backgroundExchange(request,credentials){
    if(!await unchanged())return 'busy'
    const response=await request('sync',token,result.payload)
    if(result.fence)return 'retry'
-   receipt=readReceipt(response,id,result.payload.attempt)
+   receipt=await checkedReceipt(db,prior,response,result.payload.attempt)
   }
   if(!await unchanged())return 'busy'
   await commit(db,prior,{...receipt,background:true},false,false,result.payload?.attempt||result.attempt)

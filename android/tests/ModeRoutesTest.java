@@ -69,8 +69,17 @@ public final class ModeRoutesTest {
             blocked(LAN, url, "GET", false);
             blocked(APP, url, "POST", false);
         }
-        check("modes.css".equals(LocalRoutes.route(APP, ORIGIN + "/modes.css", "GET", false)), "mode stylesheet");
-        check(SyncPolicy.route(APP, ORIGIN + "/modes.css", "GET", false) == null, "no stylesheet in job");
+        for (ServerAddress host : new ServerAddress[]{LAN, APP}) {
+            for (String file : new String[]{"modes.css", "menu.js", "menu.css", "dish-notes.js", "dish-notes.css"}) {
+                String url = host.origin() + "/" + file;
+                check(file.equals(LocalRoutes.route(host, url, "GET", false)), "foreground " + url);
+                check((file.endsWith(".js") ? "application/javascript" : "text/css").equals(LocalRoutes.mime(file)),
+                    "correct MIME type " + file);
+                check(SyncPolicy.route(host, url, "GET", false) == null, "no UI in background " + url);
+                blocked(host, url, "POST", false);
+                blocked(host, url, "GET", true);
+            }
+        }
         check(SyncPolicy.HOME.equals(SyncPolicy.route(APP, ORIGIN + "/background.html", "GET", true)), "job home");
         check(LocalRoutes.BLOCK.equals(LocalRoutes.route(APP, ORIGIN + "/background.html", "GET", true)), "isolated job");
         check(SyncPolicy.route(APP, ORIGIN + "/app.js", "GET", false) == null, "no app script in job");

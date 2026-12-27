@@ -260,7 +260,7 @@ const Organize=(()=>{
  }
  function start(el,x,y,touch){
   clearGesture()
-  if(info?.offline||Phone.isReader()||selected||busy||panel.open||!el)return
+  if(phoneView||info?.offline||Phone.isReader()||selected||busy||panel.open||!el)return
   gesture={el,x,y,px:x,py:y,touch,id:el.dataset.key,armed:!touch,hit:null}
   if(touch)gesture.timer=setTimeout(()=>{
    if(!gesture)return
@@ -332,7 +332,7 @@ const Organize=(()=>{
  }
  const target=e=>e.target.closest('.tile')?.closest('.card')
  grid.addEventListener('contextmenu',e=>{
-  if(info?.offline||Phone.isReader())return
+  if(phoneView||info?.offline||Phone.isReader())return
   const el=e.target.closest('.card')
   if(!el)return
   e.preventDefault()

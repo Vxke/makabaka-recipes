@@ -38,9 +38,9 @@ const Modes=(()=>{
  }
  const label=()=>cloud?'云端同步':solo||info?.solo?'单机模式':'局域网同步'
  const source=()=>cloud?cfg?.url:solo?'仅保存在本设备':location.host
- const name=()=>role==='reader'?'普通用户':'管理员'
+ const name=()=>role==='reader'?'菜谱本':'网页管理'
  const message=()=>solo?'保存到本设备，不上传。请定期导出独立备份。':cloud?
-  (role==='reader'?'只下载公共菜谱，收藏、批注和实践记录仅保存在本设备。':'手机和电脑直接与云端同步。请定期导出独立备份。'):
+  (role==='reader'?'菜品分类和新批注会自动同步。旧版私人资料只保存在本设备。':'手机和电脑直接与云端同步。请定期导出独立备份。'):
   info?.solo?'仅这台电脑可访问，局域网配对已关闭。':'在同一家庭网络内通过电脑更新菜谱。'
  const link=()=>available||android?btn('mode-picker','切换模式','monitor'):''
  function card(){
@@ -52,13 +52,13 @@ const Modes=(()=>{
   return cloud&&pc&&role==='admin'?`<p class="hint" id="mode-backup">${esc(backupNote||'本机网页打开并完成同步后，会在电脑的 data/cloud-backups 中单独备份。')}</p>`:''
  }
  function devices(){
-  return `<div class="devices"><p class="version-label">玛卡巴卡菜谱 · 1.7.0</p>${card()}${SyncUI.tools()}
+  return `<div class="devices"><p class="version-label">玛卡巴卡菜谱 · 1.8.0</p>${card()}${SyncUI.tools()}
    ${cloud?`<h3>${ic('refresh-cw')}云端连接 · ${name()}</h3><code>${esc(source())}</code>${backupText()}
-    <div class="cluster">${!Phone.isReader()?btn('mode-share','生成普通用户订阅码','link'):''}${btn('mode-connect','重新连接')}${btn('mode-logout','退出云端')}</div>`:''}
+    <div class="cluster">${!Phone.isReader()?btn('mode-share','生成手机连接码','link'):''}${btn('mode-connect','重新连接')}${btn('mode-logout','退出云端')}</div>`:''}
     <p class="hint">${pc?'当前浏览器的离线内容与电脑本地菜谱本分开保存。清除浏览器数据前请导出备份。视频解析沿用本机配置。':'卸载或清除应用数据前请导出备份。视频导入请在电脑本机网页操作。'}</p></div>`
  }
  function status(){
-  if(!$('#start').hidden&&!panel.open)welcome(`<h2>云端菜谱</h2><p>用订阅码查看家人的菜谱，或连接自己的 Supabase 项目。</p><div class="cluster">${btn('mode-connect','连接云端','link','primary')}${btn('mode-picker','切换模式')}</div><div class="error" hidden></div>`)
+  if(!$('#start').hidden&&!panel.open)welcome(`<h2>云端菜谱</h2><p>${pc?'连接自己的 Supabase 项目，管理菜谱并生成手机连接码。':'粘贴网页端生成的手机连接码，随时查看菜谱。'}</p><div class="cluster">${btn('mode-connect','连接云端','link','primary')}${btn('mode-picker','切换模式')}</div><div class="error" hidden></div>`)
   statusLabel('等待连接','cached')
  }
  function picker(){
@@ -72,28 +72,30 @@ const Modes=(()=>{
    ${device&&pc?btn('mode-local','返回电脑本地菜谱','arrow-left','plain'):''}
    <div class="error" hidden></div></div>`)
  }
- function open(admin=false){
+ function open(){
+  const desktop=pc&&!phoneView
   const seed=pc?'<option value="pc">复制电脑本地菜谱</option>':''
   const here=solo&&Phone.state().local?'<option value="here">复制当前单机菜谱</option>':''
   show('mode-connect','连接云端',`<div class="content mode-page">
-   <div class="switches"><button data-action="mode-reader" class="${admin?'':'chosen'}">普通用户</button><button data-action="mode-admin" class="${admin?'chosen':''}">管理员</button></div>
-   ${admin?`<p>使用自己的 Supabase 项目。首次开通请在 SQL Editor 运行完整包内的 cloud/init.sql。</p>
+   ${desktop?`<p>使用自己的 Supabase 项目。首次开通请在 SQL Editor 运行完整包内的 cloud/init.sql。</p>
    <label>项目地址<input id="mc-url" type="url" required autocomplete="off" maxlength="100" placeholder="https://项目编号.supabase.co"></label>
    <label>Publishable key<input id="mc-key" required maxlength="220" autocomplete="off" placeholder="sb_publishable_…"></label>
-   <label>管理员令牌<input id="mc-secret" type="password" autocomplete="new-password" required maxlength="80" placeholder="init.sql 返回的 admin_token"></label>
-   <label>普通用户令牌（选填，用于分享）<input id="mc-reader" type="password" autocomplete="new-password" maxlength="80" placeholder="reader_token，可稍后补填"></label>
+   <label>网页密钥<input id="mc-secret" type="password" autocomplete="new-password" required maxlength="80" placeholder="init.sql 返回的 admin_token"></label>
+   <label>手机密钥（选填，用于分享）<input id="mc-reader" type="password" autocomplete="new-password" maxlength="80" placeholder="reader_token，可稍后补填"></label>
    <label>仅在云端为空时<select id="mc-seed">${here}${seed}<option value="empty">新建空白菜谱本</option></select></label>
-   <p class="hint">云端已有数据时直接连接，绝不以本地菜谱覆盖。管理员的菜谱、照片和提示词都会保存在自己的云项目中。请勿填写服务端密钥。</p>`:
-   `<p>请向管理员索取普通用户订阅码。订阅后只接收公共菜谱，个人笔记和照片保留在这台设备。</p>
-   <label>普通用户订阅码<textarea id="mc-code" required rows="4" maxlength="512" autocomplete="off" spellcheck="false" placeholder="粘贴 MKBK17. 开头的订阅码"></textarea></label>
-   <p class="hint">请只使用信任的家人或朋友发来的订阅码。首次切换时，可通过个人备份迁移同一本菜谱的笔记。</p>`}
-   <p class="hint">凭据将保存在本设备。请勿在共用设备上登录。更新可能使用移动流量。</p>
-   <div class="error" hidden></div><div class="cluster">${btn('mode-join',admin?'验证并连接':'订阅菜谱','check','primary')}${btn('mode-picker','切换模式')}</div></div>`)
+   <p class="hint">云端已有数据时直接连接，绝不以本地菜谱覆盖。菜谱、照片和提示词都会保存在自己的云项目中。请勿填写服务端密钥。</p>`:
+   `<p>在网页端的「设备与存储」生成手机连接码，粘贴到下方。分类和新增批注会自动同步。</p>
+   <label>手机连接码<textarea id="mc-code" required rows="4" maxlength="512" autocomplete="off" spellcheck="false" placeholder="粘贴 MKBK17. 开头的连接码"></textarea></label>
+   <p class="hint">请只连接你信任的菜谱本。旧版私人批注保留在本机。</p>`}
+   <p class="hint">凭据将保存在本设备。请勿在公用设备上连接。更新可能使用移动流量。</p>
+   <div class="error" hidden></div><div class="cluster">${btn('mode-join',desktop?'验证并连接':'连接菜谱本','check','primary')}${btn('mode-picker','切换模式')}</div></div>`)
  }
  async function switchTo(nextMode,config,forget=false){
   assertActive()
   if(Phone.state().syncing)throw Error('正在更新，请稍后再切换模式。')
   const n=Phone.state().local?.pending.length
+  if(n&&config&&cfg&&config.syncTarget===cfg.syncTarget&&config.role!==cfg.role&&
+    !await ask('原连接还有未同步的修改','请先导出整本备份。切换后原副本会保留，但不会自动转入新连接。','我已备份，继续切换'))return
   if(n&&!solo&&!await ask('仍有修改未同步','有 '+n+' 项修改保存在原模式，切回原模式后才能继续同步。请先导出备份。','仍然切换'))return
   if(virtual||android)Background.unpair()
   if(config)localStorage.setItem(profileKey,JSON.stringify(config))
@@ -115,26 +117,26 @@ const Modes=(()=>{
    if(from==='here'&&solo)return Phone.state().local.book
    return []
   }
-  const ok=book=>ask('首次创建云端菜谱本？','此云端项目为空。将上传 '+book.recipes.length+' 道菜、关联的管理员记录、照片、提示词及回收站。配对信息、模型密钥和普通用户的个人资料不会上传。原模式仍保留独立副本。','确认创建')
+  const ok=book=>ask('首次创建云端菜谱本？','此云端项目为空。将上传 '+book.recipes.length+' 道菜、关联的实践记录、照片、提示词及回收站。配对信息、模型密钥和手机上的私人资料不会上传。原模式仍保留独立副本。','确认创建')
   const config=await connect(raw,seed,ok)
   if(!config)return
   if(cfg&&cfg.syncTarget!==config.syncTarget&&!await ask('切换云端项目？','原云端副本会留在本设备。请保管好原项目凭据和备份，重新连接原项目才能继续使用。','切换项目'))return
   await switchTo('cloud',config)
  }
  async function share(){
-  if(!cloud||role!=='admin'||!cfg)throw Error('请先以管理员身份连接云端。')
+  if(phoneView||!cloud||role!=='admin'||!cfg)throw Error('请先在网页端连接云端。')
   assertActive()
   let reader=cfg.reader
   if(!reader){
-   if(!await ask('生成普通用户订阅码','粘贴开通脚本返回的 reader_token。只会生成只读订阅码，不会包含管理员令牌。','验证并生成',false,'<input type="password" name="reader" autocomplete="new-password" required maxlength="64" placeholder="reader_token">'))return
+   if(!await ask('生成手机连接码','粘贴开通脚本返回的 reader_token。连接码允许同步分类与批注，不包含网页密钥。','验证并生成',false,'<input type="password" name="reader" autocomplete="new-password" required maxlength="64" placeholder="reader_token">'))return
    reader=$('#confirm [name=reader]').value.trim()
   }
   const code=await (await import('/cloud.mjs')).invite({...cfg,reader})
   assertActive()
-  show('mode-share','普通用户订阅码',`<div class="content mode-page"><p>只把下方订阅码交给信任的家人或朋友。持有者可读取公共菜谱，不能修改。</p>
-   <textarea readonly id="mode-invite" rows="5" aria-label="普通用户订阅码">${esc(code)}</textarea>
-   <div class="cluster">${btn('mode-copy','复制订阅码','link','primary')}${btn('close','完成')}</div>
-   <p class="hint">要收回访问权限，请在云端更换普通用户令牌并分发新码，旧码将对所有订阅者失效。已下载的副本仍保留。</p></div>`)
+  show('mode-share','手机连接码',`<div class="content mode-page"><p>只把下方连接码交给信任的家人或朋友。持有者可查看菜谱、移动分类和增删步骤批注。</p>
+   <textarea readonly id="mode-invite" rows="5" aria-label="手机连接码">${esc(code)}</textarea>
+   <div class="cluster">${btn('mode-copy','复制连接码','link','primary')}${btn('close','完成')}</div>
+   <p class="hint">要收回访问权限，请在云端更换手机密钥并分发新码，旧码将对所有手机失效。已下载的副本仍保留。</p></div>`)
  }
  async function action(a,b){
   if(a==='mode-picker')return picker()
@@ -143,7 +145,7 @@ const Modes=(()=>{
    if(android&&await ask('返回模式选择页？','局域网副本会保留。请在应用首页选择单机或云端模式。','继续'))return Phone.unpair(true)
    return
   }
-  if(a==='mode-connect'||a==='mode-reader'||a==='mode-admin')return open(a==='mode-admin'||a==='mode-connect'&&role==='admin'&&cloud)
+  if(a==='mode-connect')return open()
   if(a==='mode-solo')return solo||!device&&info?.solo?closePanel():switchTo('solo')
   if(a==='mode-lan'||a==='mode-local'){
    if(virtual){
@@ -155,7 +157,7 @@ const Modes=(()=>{
   }
   if(a==='mode-cloud'){
    if(cloud&&!setup)return closePanel()
-   if(cfg&&await ask('继续使用已连接的云端项目？','将打开 '+cfg.url+' 的'+(cfg.role==='reader'?'普通用户':'管理员')+'副本。取消可重新填写凭据。','继续使用'))return switchTo('cloud',cfg)
+   if(cfg&&await ask('继续使用已连接的云端项目？','将打开 '+cfg.url+' 对应的菜谱本。取消可重新填写凭据。','继续使用'))return switchTo('cloud',cfg)
    return open()
   }
   if(a==='mode-join'){
@@ -163,13 +165,13 @@ const Modes=(()=>{
    const bad=$$('.mode-page :invalid')[0]
    if(bad){bad.reportValidity();return}
    b.disabled=true;b.textContent='正在验证…'
-   try{return await connect()}finally{b.disabled=false;b.textContent=$('#mc-code')?'订阅菜谱':'验证并连接'}
+   try{return await connect()}finally{b.disabled=false;b.textContent=$('#mc-code')?'连接菜谱本':'验证并连接'}
   }
   if(a==='mode-share')return share()
   if(a==='mode-copy'){
    const field=$('#mode-invite')
    field.focus();field.select();field.setSelectionRange(0,field.value.length)
-   try{await navigator.clipboard.writeText(field.value);toast('订阅码已复制')}catch{toast(document.execCommand('copy')?'订阅码已复制':'长按已选内容复制订阅码')}
+   try{await navigator.clipboard.writeText(field.value);toast('连接码已复制')}catch{toast(document.execCommand('copy')?'连接码已复制':'长按已选内容复制连接码')}
   }
   if(a==='mode-logout'&&cloud&&await ask('退出云端连接？','本机会清除连接凭据并停止更新。已下载的菜谱和未同步的内容仍保留，请在退出前导出备份。','退出云端',true))return switchTo(virtual?'solo':'lan',null,true)
  }
@@ -182,7 +184,7 @@ const Modes=(()=>{
   return json
  }
  async function video(path,method,data,ctrl){
-  if(!pc||role==='reader')throw Error('视频解析请在管理员的电脑网页操作。')
+  if(!pc||role==='reader')throw Error('视频解析请在电脑网页操作。')
   if(path==='status'){
    const {video,agentType,mode}=await localAPI('status')
    return {...info,video,agentType,mode,local:false}

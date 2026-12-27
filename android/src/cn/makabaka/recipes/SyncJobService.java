@@ -130,6 +130,7 @@ public final class SyncJobService extends JobService {
                 s.setJavaScriptCanOpenWindowsAutomatically(false);
                 s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
                 s.setGeolocationEnabled(false);
+                LocalPage.identify(owner(), s);
                 s.setBlockNetworkLoads(!server.bundled());
                 CookieManager.getInstance().setAcceptThirdPartyCookies(view, false);
                 final LocalPage cloud = server.bundled() ? new LocalPage(owner(), server) : null;

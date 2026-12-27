@@ -1,9 +1,11 @@
 package cn.makabaka.recipes;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -17,6 +19,18 @@ final class LocalPage {
     private final AssetManager assets;
     private final ServerAddress server;
     private final File legacy;
+
+    // Foreground and background use the same APK version and device channel.
+    @SuppressWarnings("deprecation")
+    static void identify(Context context, WebSettings settings) {
+        try {
+            String version = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+            settings.setUserAgentString(settings.getUserAgentString()
+                + " MakabakaAndroid/" + version + " MakabakaLocal/" + version);
+        } catch (PackageManager.NameNotFoundException unexpected) {
+            throw new IllegalStateException("Installed package metadata unavailable", unexpected);
+        }
+    }
 
     LocalPage(Context context, ServerAddress address) {
         assets = context.getAssets();

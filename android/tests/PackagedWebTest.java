@@ -7,6 +7,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -14,7 +16,22 @@ import java.util.zip.ZipFile;
 
 public final class PackagedWebTest {
     private static final ServerAddress HOST = ServerAddress.parse("192.168.1.20");
+    private static final Pattern HTML_ASSET = Pattern.compile("(?:href|src)=[\"']/([^\"'?#]+)");
+    private static final Pattern JS_IMPORT = Pattern.compile("\\b(?:from\\s*|import\\s*\\(?\\s*)[\"']\\.?/([\\w.-]+\\.m?js)[\"']");
     private static int count;
+
+    // Background WebView has a smaller allowlist. An unlisted import would otherwise
+    // surface only after the phone leaves the foreground.
+    private static void checkBackground(File dir, String name, Set<String> seen) throws IOException {
+        if (!seen.add(name)) return;
+        for (ServerAddress host : new ServerAddress[]{HOST, ServerAddress.BUNDLED}) {
+            if (!name.equals(SyncPolicy.route(host, host.origin() + "/" + name, "GET", "background.html".equals(name))))
+                throw new AssertionError("Unroutable background dependency: " + name);
+        }
+        String text = new String(Files.readAllBytes(new File(dir, name).toPath()), StandardCharsets.UTF_8);
+        Matcher refs = (name.endsWith(".html") ? HTML_ASSET : JS_IMPORT).matcher(text);
+        while (refs.find()) checkBackground(dir, refs.group(1), seen);
+    }
 
     private static void checkFiles(ZipFile zip, File dir, String prefix) throws IOException {
         File[] files = dir.listFiles();
@@ -49,9 +66,16 @@ public final class PackagedWebTest {
         try (ZipFile apk = new ZipFile(args[1])) {
             checkFiles(apk, assets, "");
             String html = new String(Files.readAllBytes(new File(assets, "index.html").toPath()), StandardCharsets.UTF_8);
-            Matcher refs = Pattern.compile("(?:href|src)=[\"']/([^\"'?#]+)").matcher(html);
-            while (refs.find()) if (apk.getEntry("assets/web/" + refs.group(1)) == null)
-                throw new AssertionError("Missing HTML dependency: " + refs.group(1));
+            Matcher refs = HTML_ASSET.matcher(html);
+            Set<String> loaded = new HashSet<>();
+            while (refs.find()) {
+                loaded.add(refs.group(1));
+                if (apk.getEntry("assets/web/" + refs.group(1)) == null)
+                    throw new AssertionError("Missing HTML dependency: " + refs.group(1));
+            }
+            for (String file : new String[]{"menu.js", "menu.css", "dish-notes.js", "dish-notes.css"})
+                if (!loaded.contains(file)) throw new AssertionError("Menu dependency not referenced: " + file);
+            checkBackground(assets, "background.html", new HashSet<>());
             Enumeration<? extends ZipEntry> contents = apk.entries();
             int found = 0;
             while (contents.hasMoreElements()) {

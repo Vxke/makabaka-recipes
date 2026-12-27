@@ -2,6 +2,7 @@ package cn.makabaka.recipes;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
@@ -23,6 +24,28 @@ public final class SyncPolicyTest {
             SyncPolicy.upload(1, new ByteArrayOutputStream(), offset -> value);
             throw new AssertionError("invalid data accepted");
         } catch (IOException expected) { count++; }
+    }
+
+    private static void checkPhoneChange() throws IOException {
+        // Simulate background.js splitting a UTF-8 category/step edit in the middle of a Chinese character.
+        String prefix = "{\"libraryId\":\"book_1\",\"categoryIds\":[\"dinner\"],\"notes\":[{\"text\":\"";
+        StringBuilder json = new StringBuilder(prefix);
+        while (json.length() < BackupStream.CHUNK - 1) json.append('a');
+        byte[] payload = json.append("焯水后控干，再下锅。\"}]}").toString().getBytes(StandardCharsets.UTF_8);
+        String route = SyncPolicy.route(TARGET, ORIGIN + "/api/sync", "POST", false);
+        Map<String,String> headers = new HashMap<>();
+        headers.put("Authorization", "Bearer phone-test-token");
+        headers.put("X-Library-Id", "book_1");
+        headers.put("X-Makabaka-Bytes", Integer.toString(payload.length));
+        check(SyncPolicy.request(route, headers, false) == null, "probe required before phone changes");
+        SyncPolicy.Request approved = SyncPolicy.request(route, headers, true);
+        check(approved != null && approved.bytes == payload.length && !approved.probe
+            && approved.library.equals("book_1") && approved.authorization.equals(headers.get("Authorization")),
+            "device sync headers");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        SyncPolicy.upload(approved.bytes, out, offset -> Base64.getEncoder().encodeToString(
+            Arrays.copyOfRange(payload, offset, Math.min(offset + BackupStream.CHUNK, payload.length))));
+        check(Arrays.equals(payload, out.toByteArray()), "step notes must survive UTF-8 chunk boundaries");
     }
 
     public static void main(String[] args) throws Exception {
@@ -92,6 +115,7 @@ public final class SyncPolicyTest {
         SyncPolicy.upload(bytes.length, out, offset -> Base64.getEncoder().encodeToString(
             Arrays.copyOfRange(bytes, offset, Math.min(bytes.length, offset + BackupStream.CHUNK))));
         check(Arrays.equals(out.toByteArray(), bytes), "byte offset transfer");
+        checkPhoneChange();
         rejectChunk(null);
         rejectChunk("");
         rejectChunk("!!!");
