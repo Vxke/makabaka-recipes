@@ -79,7 +79,7 @@ const Records=(()=>{
   const camera=android||window.matchMedia('(pointer:coarse)').matches
   show('record-edit',record?'编辑实践记录':'记录这次做菜',`<form id="rec-form" autocomplete="off"><div class="content">
    ${header(base)}
-   ${Phone.isReader()?'<p class="reader-privacy">'+ic('notebook-pen')+'仅保存在本机，管理员和其他设备看不到。</p>':''}
+   ${Phone.isReader()?'<p class="reader-privacy">'+ic('notebook-pen')+'仅保存在本机，不会上传到其他设备。</p>':''}
    <div class="rec-fields"><label>做菜日期<input type="date" name="date" required value="${esc(record?.date||today())}" max="${today()}"></label>
    <fieldset class="rec-rate"><legend>这次打几分？</legend><div>${stars}</div></fieldset></div>
    <label>记录对象<select name="step"><option value="0">整道菜</option>${frozen?`<option selected value="old">保留原第 ${record.step} 步 · ${esc(excerpt(record.stepText))}</option>`:''}${choices(base,frozen?0:record?.step)}</select></label>

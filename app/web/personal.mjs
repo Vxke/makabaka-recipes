@@ -139,7 +139,7 @@ export function applyPersonal(book, personal, body) {
     fail(409,'菜谱本已切换，请重新打开要编辑的菜谱。')
   const {action,id} = body
   if (!['favorite','saveRecord','removeRecord','recordToNote','saveMyNote','removeMyNote'].includes(action))
-    fail(403,'普通用户只能修改自己的收藏、批注和实践记录。')
+    fail(403,'请勿把共享菜谱操作写入本机私人资料。')
   const recipeId = action === 'favorite' ? id : body.recipeId
   const recipe = book.recipes.find(r => r.id === recipeId)
   const existing = personal.entries.find(e => e.recipeId === recipeId)

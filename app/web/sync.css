@@ -16,6 +16,15 @@
 .sync-summary div:first-child{display:flex;align-items:center;gap:8px;font-size:18px}
 .sync-summary p,.sync-summary small{color:inherit;margin:6px 0;font-size:14px}
 .sync-summary .cluster{margin-top:14px}
+.sync-summary .sync-last{display:block;margin:2px 0 0}
+.sync-guide{margin-top:12px;padding-top:12px;border-top:1px solid #a7642b33;font-size:14px;overflow-wrap:anywhere}
+.sync-guide p{line-height:1.55}
+.sync-guide summary{cursor:pointer;padding:7px 0;color:#8a3a12;font-weight:600}
+.sync-guide details[open]{background:#fff9ef;border-radius:10px;padding:3px 10px 6px}
+.sync-guide details p{font-size:13px}
+.sync-summary .cluster .btn{white-space:nowrap}
+#device-access{font-size:14px;line-height:1.65}
+@media(max-width:350px){.sync-summary .cluster .ico{display:none}}
 .sync-summary .btn:first-child{color:inherit;border-color:#0001}
 .sync-page h3{font-size:17px;margin:20px 0 12px}
 .sync-page h3 small{margin-left:auto;font-weight:400}

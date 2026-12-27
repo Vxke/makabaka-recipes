@@ -68,7 +68,7 @@ test('单机只绑定回环，不探测网卡、不下发配对码、不接受�
   const { api, port } = await host(t, { solo: true, interfaces: () => { probes++; return {} } })
   const status = await api('status')
   assert.equal(status.solo, true)
-  assert.equal(status.version, '1.7.0')
+  assert.equal(status.version, '1.8.1')
   assert.equal(status.local, true)
   assert.deepEqual([status.code, status.readerCode, status.urls], ['', '', []])
   assert.equal(probes, 0)

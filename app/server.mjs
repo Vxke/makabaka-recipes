@@ -16,9 +16,13 @@ import { startupControl } from './autostart.mjs'
 import { claimDirectory, diskFiles, decodeJSON, loadHistory, advance, validHead } from './persistence.mjs'
 import { openLibrary, checkLibrary, pairedDevices, synchronizedCatalog, equivalentCatalog } from './library.mjs'
 import { cloudArchive, cloudSnapshot } from './cloud-backup.mjs'
+import { applyMobileChanges } from './mobile-changes.mjs'
 
 const APP = import.meta.dirname
-const VERSION = '1.7.0'
+const VERSION = '1.8.1'
+// 1.8.1 phones still send 1.8.0 when pairing so they also work with a
+// 1.8.0 desktop. Keep the wire versions independent of this release label.
+const MOBILE_PROTOCOLS = new Set(['1.8.0', '1.8.1'])
 const SYNC_LIMIT = 256 * 1024 * 1024
 const WEB = join(APP, 'web')
 const DATA = resolve(APP, '..', 'data')
@@ -266,8 +270,9 @@ export async function startServer({ port = 0, memory = true, solo = false, examp
   let catalog, syncHistory, config, loading = true, activeImports = 0
   const persisted = () => ({ ...catalog, syncHistory })
   const snapshot = () => ({ ...persisted(), role: 'admin', revision: revision(), defaultPrompt: DEFAULT_BODY, protectedRules: PROTECTED_RULES })
-  const publicSnapshot = () => ({
+  const publicSnapshot = mobileChanges => ({
     role: 'reader', schema: catalog.schema, libraryId: catalog.libraryId, revision: revision(), syncHistory,
+    mobileChanges: !!mobileChanges,
     recipes: catalog.recipes.map(sharedRecipe), categories: catalog.categories, tips: catalog.tips, trash: [],
   })
   const target = () => createHash('sha256').update(catalog.libraryId).digest('hex')
@@ -317,16 +322,20 @@ export async function startServer({ port = 0, memory = true, solo = false, examp
     attempts = attempts.filter(item => item.time + 60_000 > now)
     if (attempts.length >= 50 || attempts.filter(item => item.ip === ip).length >= 5)
       fail(429, '尝试次数较多，请在一分钟后再试')
-    const role = candidate.code === code ? 'admin' : candidate.code === readerCode ? 'reader' : null
+    // New clients pair only through the phone code. The second code is
+    // retained for older clients; the 1.8 UI never advertises it.
+    const mobileChanges = MOBILE_PROTOCOLS.has(candidate.clientVersion)
+    const role = candidate.code === readerCode ? 'reader'
+      : candidate.code === code && !mobileChanges ? 'admin' : null
     if (!role) {
       attempts.push({ ip, time: now })
       fail(401, '配对码不正确，请查看电脑上的最新配对码')
     }
     // The PIN alone chooses the role. An old client cannot keep private data
     // separate and must not be given a reader token even by accident.
-    if (role === 'reader' && ![VERSION, '1.6.0'].includes(candidate.clientVersion))
-      fail(400, '请升级至配套的 1.7 版客户端后再用普通用户配对码')
-    const result = await devices.issue(candidate, role)
+    if (role === 'reader' && !mobileChanges && !['1.7.0', '1.6.0'].includes(candidate.clientVersion))
+      fail(400, '请升级至配套的 1.8 版客户端后重新配对。')
+    const result = await devices.issue(candidate, role, mobileChanges)
     return { ...result, libraryId: catalog.libraryId, syncTarget: target() }
   }
   async function handle(req, res) {
@@ -360,8 +369,15 @@ export async function startServer({ port = 0, memory = true, solo = false, examp
     const device = bearer && devices.find(bearer[1])
     const authorized = local || !!device
     const role = local ? 'admin' : device?.role
+    const phoneSync = device?.mobileChanges === true && role === 'reader' &&
+      pathname === '/api/sync' && method === 'POST'
     function guard(body, requireId = false) {
-      if (!local && devices.find(bearer?.[1])?.role !== 'admin') fail(401, '请重新与电脑配对')
+      // Check again after reading the body and waiting for the write queue.
+      // A revoked phone must never commit an in-flight request.
+      if (!local) {
+        const active = devices.find(bearer?.[1])
+        if (phoneSync ? !active?.mobileChanges : active?.role !== 'admin') fail(401, '请重新与电脑配对')
+      }
       if (req.headers['x-library-id'] !== undefined) checkLibrary(catalog.libraryId, req.headers['x-library-id'])
       if (searchParams.has('libraryId')) checkLibrary(catalog.libraryId, searchParams.get('libraryId'))
       if (requireId || body?.libraryId !== undefined) checkLibrary(catalog.libraryId, body?.libraryId)
@@ -379,7 +395,8 @@ export async function startServer({ port = 0, memory = true, solo = false, examp
         video: { llm: false, agent: false }, urls: [], code: '', syncTarget })
       const identity = { version: VERSION, authorized, role, local, memory, revision: revision(), syncTarget,
         libraryId: catalog.libraryId, syncHead: syncHistory[0], remember: !!device?.remember, deviceId: device?.id ?? '' }
-      if (role === 'reader') return reply(res, { ...identity, video: { llm: false, agent: false }, urls: [], code: '' })
+      if (role === 'reader') return reply(res, { ...identity, mobileChanges: !!device.mobileChanges,
+        video: { llm: false, agent: false }, urls: [], code: '' })
       if (local) refreshNetwork()
       const installed = local ? cliStatus?.() : undefined
       const cli = local ? { codex: installed?.codex === true, agy: installed?.agy === true } : undefined
@@ -393,10 +410,10 @@ export async function startServer({ port = 0, memory = true, solo = false, examp
     }
     // Closed allowlist, before parsing bodies or calling any privileged subsystem.
     // New endpoints are administrator-only unless explicitly handled here.
-    if (role === 'reader') {
-      if (pathname === '/api/recipes' && method === 'GET') return reply(res, publicSnapshot())
+    if (role === 'reader' && !phoneSync) {
+      if (pathname === '/api/recipes' && method === 'GET') return reply(res, publicSnapshot(device.mobileChanges))
       if (!(pathname === '/api/pair' && method === 'DELETE'))
-        fail(403, '普通用户只能查看公共菜谱。个人收藏、批注和实践记录保存在自己的设备上。')
+        fail(403, device.mobileChanges ? '请在电脑网页上管理菜谱。' : '当前连接仅供查看，请用 1.8 版手机重新配对后同步批注和分类。')
     }
     if (pathname === '/api/pair' && method === 'POST') {
       if (solo) fail(403, '单机模式下不能配对，请切换到局域网模式。')
@@ -454,6 +471,10 @@ export async function startServer({ port = 0, memory = true, solo = false, examp
     if (pathname === '/api/sync' && method === 'POST') {
       const body = await readBody(req, SYNC_LIMIT)
       return reply(res, await change(async () => {
+        if (phoneSync !== (body.mobileChanges === true) ||
+            (phoneSync && (!validHead(body.attempt) || !Array.isArray(body.purgeIds) || body.purgeIds.length ||
+              Object.keys(body).some(k => !['mobileChanges','libraryId','revision','attempt','catalog','purgeIds'].includes(k)))))
+          fail(403, '请使用对应设备的同步方式。')
         guardRevision(body, true)
         if (body.attempt !== undefined) {
           if (!validHead(body.attempt)) fail(400, '同步请求编号无效')
@@ -463,10 +484,11 @@ export async function startServer({ port = 0, memory = true, solo = false, examp
             throw error
           }
         }
-        const merged = synchronizedCatalog(catalog, body.catalog, body.purgeIds)
+        const merged = phoneSync ? applyMobileChanges(catalog, body.catalog, catalog.recipes.map(sharedRecipe))
+          : synchronizedCatalog(catalog, body.catalog, body.purgeIds)
         const unchanged = equivalentCatalog(merged, catalog)
         if (body.attempt || !unchanged) await commit(merged, { attempt: body.attempt, receiptOnly: unchanged })
-        return snapshot()
+        return phoneSync ? publicSnapshot(true) : snapshot()
       }))
     }
     if (pathname === '/api/offline' && method === 'GET') return downloadOffline(res)
@@ -648,7 +670,7 @@ if (import.meta.main) {
     // Existing Windows shortcuts run --no-open. Keep them loopback-only if
     // this data directory was last explicitly opened in single-device mode.
     if (!launch && !memory && !solo) solo = await diskStore().previousSolo()
-    const { localUrl, urls, code, readerCode } = await startServer({ port, memory, solo, onAddresses: printAddresses })
+    const { localUrl, urls, readerCode } = await startServer({ port, memory, solo, onAddresses: printAddresses })
     if (process.platform === 'win32') process.title = '玛卡巴卡菜谱 ' + VERSION + ' · ' + port
     console.log('\n  玛卡巴卡菜谱 ' + VERSION + '\n')
     console.log('  电脑网页    ' + localUrl)
@@ -658,9 +680,8 @@ if (import.meta.main) {
       console.log('  数据目录    ' + DATA)
     } else {
       printAddresses(urls)
-      console.log('  普通用户码  ' + readerCode + '（只读公共菜谱）')
-      console.log('  管理员码    ' + code + '（可以改动或删除菜谱，请勿分享）')
-      console.log('  两个配对码均在服务重启后更换。')
+      console.log('  设备配对码  ' + readerCode + '（手机可调整分类、增删步骤批注）')
+      console.log('  服务重启后配对码会更换。')
       console.log('  数据目录    ' + DATA)
       console.log('\n  仅在可信家庭网络使用，请勿转发端口到公网。')
     }

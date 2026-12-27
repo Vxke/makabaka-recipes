@@ -1,5 +1,5 @@
--- 仅在需要撤回所有管理员的旧凭据时，在当前菜谱项目的 Supabase SQL Editor 单独执行。
--- 只改变管理员凭据，不删除菜谱或个人资料。请在下方结果表妥善保存新令牌。
+-- 仅在需要更换网页密钥时，在当前菜谱项目的 Supabase SQL Editor 单独执行。
+-- 不删除菜谱、不改变手机密钥。请在下方结果表妥善保存新密钥。
 with generated as materialized (
   select replace(gen_random_uuid()::text || gen_random_uuid()::text,'-','') as token
 ), changed as (

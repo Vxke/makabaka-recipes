@@ -12,6 +12,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Jdk) { throw 'Provide -Jdk pointing to an installed JDK 17.' }
+if (-not $Sdk -and (-not $BuildTools -or -not $AndroidJar)) {
+    throw 'Provide -Sdk pointing to the Android SDK, or specify both -BuildTools and -AndroidJar.'
+}
 if (-not $BuildTools) { $BuildTools = Join-Path $Sdk 'build-tools\35.0.0' }
 if (-not $AndroidJar) { $AndroidJar = Join-Path $Sdk 'platforms\android-35\android.jar' }
 $JdkBin = Join-Path (Resolve-Path -LiteralPath $Jdk).Path 'bin'
@@ -57,12 +60,13 @@ function Invoke-AndroidBuildStep([string] $Tool) {
 function Get-AndroidReleaseInfo([string] $Apk) {
     $info = Invoke-AndroidBuildStep $aapt dump badging $Apk
     $cert = Invoke-AndroidBuildStep $java $homeOption $tmpOption -jar $signer verify --verbose --print-certs $Apk
-    $metadata = [regex]::Match(($info -join " "), "package: name='([^']+)' versionCode='([0-9]+)'")
+    $metadata = [regex]::Match(($info -join " "), "package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'")
     $hashes = [regex]::Matches(($cert -join " "), 'certificate SHA-256 digest: ([0-9a-fA-F]{64})')
     if (-not $metadata.Success -or $hashes.Count -ne 1) { throw "Cannot verify package identity: $Apk" }
     return [pscustomobject]@{
         Package = $metadata.Groups[1].Value
         VersionCode = [int]$metadata.Groups[2].Value
+        VersionName = $metadata.Groups[3].Value
         Certificate = $hashes[0].Groups[1].Value
     }
 }
@@ -79,7 +83,7 @@ try {
             Copy-Item -LiteralPath $file.FullName -Destination "$assets\web\images"
         }
     }
-    foreach ($required in @('index.html','app.js','style.css','images\pot.svg','background.html','background.js','sync-engine.mjs','catalog.mjs','merge.mjs','defaults.mjs','personal.mjs','reader-ui.js','reader.css','modes.js','modes.css','cloud.mjs')) {
+    foreach ($required in @('index.html','app.js','style.css','images\pot.svg','background.html','background.js','sync-engine.mjs','catalog.mjs','merge.mjs','defaults.mjs','personal.mjs','modes.js','modes.css','cloud.mjs','menu.js','menu.css','dish-notes.js','dish-notes.css')) {
         if (-not (Test-Path -LiteralPath "$assets\web\$required")) { throw "Missing web resource: $required" }
     }
     if ($CreateKey) {
@@ -126,9 +130,14 @@ try {
     Invoke-AndroidBuildStep $aapt dump badging "$build\signed.apk"
     Invoke-AndroidBuildStep "$BuildTools\dexdump.exe" -c "$dex\classes.dex"
     Invoke-AndroidBuildStep $java $homeOption $tmpOption -cp $test cn.makabaka.recipes.PackagedWebTest "$assets\web" "$build\signed.apk"
+    $new = Get-AndroidReleaseInfo "$build\signed.apk"
+    if ($new.Package -ne $manifest.manifest.GetAttribute('package') -or
+        $new.VersionCode -ne [int]$manifest.manifest.GetAttribute('android:versionCode') -or
+        $new.VersionName -ne $version.ToString()) {
+        throw 'APK metadata does not match the source manifest.'
+    }
     if ($PreviousApk) {
         $old = Get-AndroidReleaseInfo $PreviousApk
-        $new = Get-AndroidReleaseInfo "$build\signed.apk"
         if ($old.Package -ne $new.Package -or $old.Certificate -ne $new.Certificate -or $old.VersionCode -ge $new.VersionCode) {
             throw 'Upgrade check failed. Verify the package, signing certificate and versionCode.'
         }

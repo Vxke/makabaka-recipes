@@ -371,9 +371,9 @@ const Cook=(()=>{
     <h3 class="ck-heading" tabindex="-1">开饭啦！</h3>
     <p>${esc(s.r.title)}</p>
     <small>已完成全部 ${count()} 步</small>
-    <p class="ck-fine">${info?.offline?'离线时可以查看菜谱，重新连接电脑后再记录心得。':'火候、调味和下次想改的地方，都可以记下来。'}</p>
+    <p class="ck-fine">${phoneView?(info?.offline||!Phone.canChange()?'回到菜谱详情，可以查看步骤和批注。':'回到菜谱详情，可以给步骤添加批注。'):info?.offline?'离线时可以查看菜谱，重新连接电脑后再记录心得。':'火候、调味和下次想改的地方，都可以记下来。'}</p>
    </div>`,
-   `<div class="ck-finish">${action('exit','返回菜谱','','btn')}${info?.offline?'':action('record','记录心得','notebook-pen','btn primary')}</div>`)
+   `<div class="ck-finish">${action('exit','返回菜谱','','btn')}${info?.offline||phoneView?'':action('record','记录心得','notebook-pen','btn primary')}</div>`)
  }
  function dispose(){
   if(!session)return

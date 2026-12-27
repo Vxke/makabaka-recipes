@@ -8,8 +8,12 @@ const Phone=(()=>{
  const isReader=()=>role==='reader'
  if(Modes.role)role=Modes.role
  const active=()=>Modes.device||native||isReader()
- const labels={favorite:'修改收藏',saveRecord:'保存实践记录',removeRecord:'删除实践记录',recordToNote:'转为步骤注解',savePrompt:'保存提示词',usePrompt:'切换提示词',removePrompt:'删除模板',saveCategory:'保存分类',removeCategory:'删除分类',orderCategories:'调整分类顺序',assign:'调整菜谱分类',deleteRecipes:'移入回收站',orderRecipes:'调整菜谱顺序',saveTip:'保存通用注解',removeTip:'删除通用注解',restoreRecipe:'恢复菜谱',purgeRecipe:'彻底删除菜谱'}
- let db,lib,defaults,engine,initial,local,task,timer,conflict,target,online=false,auth=false,issue='',retry=false,locked=false
+ const labels={addStepNote:'新增步骤批注',deleteStepNote:'删除步骤批注',favorite:'修改收藏',saveRecord:'保存实践记录',removeRecord:'删除实践记录',recordToNote:'转为步骤注解',savePrompt:'保存提示词',usePrompt:'切换提示词',removePrompt:'删除模板',saveCategory:'保存分类',removeCategory:'删除分类',orderCategories:'调整分类顺序',assign:'调整菜谱分类',deleteRecipes:'移入回收站',orderRecipes:'调整菜谱顺序',saveTip:'保存通用注解',removeTip:'删除通用注解',restoreRecipe:'恢复菜谱',purgeRecipe:'彻底删除菜谱'}
+ let db,lib,defaults,engine,initial,local,task,timer,conflict,target,online=null,auth=false,issue='',retry=false,locked=false
+ // A downloaded book alone proves read access only. Offline drafts require a
+ // previously writable copy. A live denial overrides even that cached copy.
+ let denied=Modes.cloudReadOnly,paintedAccess
+ const canChange=()=>!isReader()||!!(token&&local?.mobileChanges===true&&!denied&&(!auth||info?.mobileChanges===true))
  const time=()=>new Date().toISOString()
  const pending=label=>({label,at:time()})
  const read=key=>engine.read(db,key)
@@ -42,7 +46,7 @@ const Phone=(()=>{
    if(!fresh?.background||fresh.book.libraryId!==before.book.libraryId||fresh.pending.length||local!==before)throw e
    const merged=engine.mergeCatalog(before.book,book,fresh.book)
    const changes=merged.conflicts.length
-    ?{base:before.book,book,head:before.head,last:fresh.last,remoteRevision:''}
+    ?{...fresh,base:before.book,book,head:before.head,last:fresh.last,remoteRevision:''}
     :{...fresh,book:lib.loadCatalog(merged.catalog)}
    adopted(await engine.commit(db,fresh,{...changes,background:false,pending:[entry]}))
   }
@@ -51,11 +55,13 @@ const Phone=(()=>{
   const book=isReader()?personal.readerView(local.book,local.personal):local.book
   return {...book,role,trash:book.trash.filter(lib.inTrash),revision:local.id,defaultPrompt:defaults.DEFAULT_BODY,protectedRules:defaults.PROTECTED_RULES}
  }
- const blocked=()=>overlay||dirty||confirmBox.open||Organize.paused()||!['','detail','records','reader-journal','settings','sync-center','sync-trash','sync-background'].includes(screen)
+ const blocked=()=>phoneView&&(PhoneMenu.paused()||DishNotes.paused())||overlay||dirty||confirmBox.open||Organize.paused()||!['','detail','records','reader-journal','settings','sync-center','sync-trash','sync-background'].includes(screen)
  function paint(force=false){
   if(!local)return
   info={video:{},...info,authorized:true,role,local:false,offline:false}
-  if(revision!==local.id&&(force||!blocked())){
+  const access=canChange()
+  if((revision!==local.id||paintedAccess!==access)&&(force||!blocked())){
+   paintedAccess=access
    $('#start').hidden=true
    $('#start').replaceChildren()
    $('#home').hidden=false
@@ -112,12 +118,13 @@ const Phone=(()=>{
  async function paired(result){
   if(!['reader','admin'].includes(result.role)||!result.syncTarget){
    token='';try{localStorage.removeItem(tokenKey)}catch{}
-   throw Error('请先升级到配套的 1.6 电脑端，然后重新配对。')
+   throw Error('请先升级到配套的 1.8 电脑端，然后重新配对。')
   }
   locked=true
   try{
    if(task)await task
    const nextRole=result.role
+   if(nextRole==='reader')phoneView=true
    if(nextRole!==role){
     clearTimeout(timer)
     if(initial)await initial.catch(()=>{})
@@ -131,7 +138,8 @@ const Phone=(()=>{
     role=nextRole
    }
    localStorage.setItem(roleKey,role)
-   auth=false;issue='';online=true
+   denied=isReader()&&result.mobileChanges!==true
+   auth=false;issue='';online=isReader()?null:true
    if(!active())return
    await ready()
    engine.rememberTarget({...result,authorized:true})
@@ -160,7 +168,7 @@ const Phone=(()=>{
   let saved
   try{saved=JSON.parse(localStorage.getItem(engine.targetKey))}catch{}
   if(!saved?.id||!/^[a-f0-9]{64}$/.test(saved.tag)||saved.tag!==value.syncTarget||token!==original){
-   throw Object.assign(Error('电脑身份已变化或尚未核对。请确认电脑地址，使用配套的 1.6 电脑端重新配对。'),{identity:true})
+   throw Object.assign(Error('电脑身份已变化或尚未核对。请确认电脑地址，使用配套的 1.8 电脑端重新配对。'),{identity:true})
   }
   return saved
  }
@@ -174,15 +182,17 @@ const Phone=(()=>{
   if(locked)return
   online=true;auth=status.authorized;issue=''
   if(!auth){
+   denied=true
    if(!local)pairPanel()
    return
   }
   if(status.role!==role||engine.activeRole()!==role)throw Object.assign(Error('设备身份已变更，请重新打开应用并配对。'),{identity:true})
   if(known.id!==status.libraryId||known.tag!==status.syncTarget)throw Object.assign(Error('菜谱本已更换，请核对电脑并重新配对。'),{identity:true})
   if(!status.syncHead||!status.revision)throw Error('请先核对同步版本。原内容已保留。')
+  denied=isReader()&&status.mobileChanges!==true
   info={...status,local:false}
   if(local!==prior||blocked()){retry=true;return}
-  if(prior?.head===status.syncHead&&prior.remoteRevision===status.revision&&!prior.pending.length&&!prior.paused){
+  if(prior?.head===status.syncHead&&prior.remoteRevision===status.revision&&!prior.pending.length&&!prior.paused&&(!prior.personal||!!status.mobileChanges===!!prior.mobileChanges)){
    target=null;conflict=null;return
   }
   const data=await network('recipes','GET',null,60000)
@@ -190,7 +200,9 @@ const Phone=(()=>{
   const remote=lib.loadCatalog(data),head=engine.head(data)
   if(!data.revision||!remote.libraryId||status.libraryId!==remote.libraryId){retry=true;return}
   if(data.role!==role)throw Object.assign(Error('菜谱权限已变化，请重新配对。'),{identity:true})
-  if(isReader()){
+  if(isReader()&&prior?.pending.length&&(denied||data.mobileChanges!==true||!prior.mobileChanges))
+   throw Error('手机上的修改仍保存在本机。请恢复双向同步后再上传。')
+  if(isReader()&&!prior?.pending.length){
    const switched=prior&&prior.book.libraryId!==remote.libraryId
    if(prior&&(switched||!engine.continuous(prior,data,remote))){
     if(decision!=='replace'||priorTarget?.id!==remote.libraryId||priorTarget.revision!==data.revision||priorTarget.local!==prior.id){
@@ -212,6 +224,14 @@ const Phone=(()=>{
    target={id:remote.libraryId,revision:data.revision,local:prior.id,count:remote.recipes.length,
     reason:prior.source||(different?'菜谱本已更换或恢复':'数据可能回退，或无法核对共同版本。已暂停自动同步')}
    if(decision)issue='菜谱本已有变化，请重新核对。'
+  }
+  if(isReader()&&(different||!engine.continuous(prior,data,remote))){
+   if(decision==='replace'&&priorTarget?.id===remote.libraryId&&priorTarget.revision===data.revision&&priorTarget.local===prior.id){
+    const next=await engine.readerCopy(db,prior,data,remote)
+    await put(prior,next,true)
+    return
+   }
+   return review()
   }
   if(different||prior.paused||prior.source==='1.3 离线副本'||decision&&priorTarget||!engine.continuous(prior,data,remote)){
    if(!decision||priorTarget?.id!==remote.libraryId||priorTarget.revision!==data.revision||priorTarget.local!==prior.id)return review()
@@ -242,7 +262,7 @@ const Phone=(()=>{
   const response=await network('sync','POST',result.payload,120000)
   if(locked)return
   if(result.fence){retry=true;return}
-  const receipt=engine.readReceipt(response,remote.libraryId,result.payload.attempt)
+  const receipt=await engine.checkedReceipt(db,prior,response,result.payload.attempt)
   if(local!==prior){
    if(local.base===prior.base&&!local.paused){
     await put(local,engine.remaining(local,prior,receipt),false,true,result.payload.attempt)
@@ -271,6 +291,7 @@ const Phone=(()=>{
     if(Modes.cloud)Modes.mirror(local)
    }
   }).catch(e=>{
+   if(e.identity||e.status===401||Modes.cloud&&e.status===403)denied=true
    if(e.identity){online=true;auth=false;issue=e.message;target=null;conflict=null}
    else if(e.status===401||Modes.cloud&&e.status===403){auth=false;online=true;issue=Modes.cloud?e.message:''}
    else if(e.stale){retry=true}
@@ -328,7 +349,7 @@ const Phone=(()=>{
    await put(before,{book,base:book,pending:[]})
    SyncUI.refresh();return
   }
-  await saveChange(before,book,{...pending(label),purgeId})
+  await saveChange(before,book,{...pending(label),purgeId,...(isReader()?{mobile:true}:{})})
   Background.pending()
   issue=''
   schedule()
@@ -339,10 +360,14 @@ const Phone=(()=>{
   if(path==='pair')return network(path,method,data)
   if(!local)throw Error('请先打开手机菜谱本。')
   if(path==='recipes'&&method==='GET')return snapshot()
-  if(isReader()){
-   if(path==='catalog'&&method==='POST')return savePrivate(data)
-   lib.fail(403,'普通用户只能查看公共菜谱，个人资料仅保存在本设备。')
+  const publicEdit=path==='catalog'&&method==='POST'&&['assign','addStepNote','deleteStepNote'].includes(data?.action)
+  if(isReader()&&!publicEdit){
+   if(path==='catalog'&&method==='POST'&&['removeMyNote','saveMyNote'].includes(data?.action))return savePrivate(data)
+   lib.fail(403,'请在网页管理菜谱。')
   }
+  if(phoneView&&!publicEdit)lib.fail(403,'请在网页管理菜谱。')
+  if(!canChange())lib.fail(403,'当前连接不能修改分类或批注。请在「同步与备份」查看连接状态和处理办法。')
+  if(isReader()&&(target||conflict))lib.fail(409,'请先在同步中心核对待处理的修改。')
   const {book}=local
   if(path==='catalog'&&method==='POST'){
    if(data.revision!==local.id)lib.fail(409,'菜谱刚有更新，请重新操作。')
@@ -377,25 +402,32 @@ const Phone=(()=>{
   }
   return network(path,method,data,undefined,controller)
  }
- async function restorePrivate(input,undo=false){
-  if(!local||!isReader()||locked)throw Error('请先用普通用户码打开对应的公共菜谱。')
+ async function restorePrivate(input,undo=false,sharedDraft){
+  if(!local||!isReader()||locked)throw Error('请先用设备配对码连接原菜谱本。')
   const before=local
   const profile=personal.loadPersonal(input,before.book.libraryId)
+  if(before.pending.length)throw Error('请先同步手机上的修改，再恢复备份。')
+  const restored=engine.restoredChanges(before,sharedDraft)
+  if(restored.book&&!canChange())throw Error('备份包含共享修改，请先在「同步与备份」恢复双向同步。')
   locked=true
   try{
    if(task)await task
-   if(!await ask(undo?'切回上一份个人资料？':'恢复本设备的个人资料？','涉及 '+profile.entries.length+' 道菜，仅替换本设备这本菜谱的个人收藏、批注、实践记录和照片。当前资料会保留为上一份副本，公共菜谱不会改变。',undo?'切回副本':'恢复个人资料',true))return
-   await put(before,{...before,personal:personal.reconcilePersonal(before.book,profile),personalId:lib.randomUUID()},true)
-   paint(true);SyncUI.center();toast('个人资料已恢复到本设备')
+   if(before!==local)throw engine.stale()
+   const impact=restored.book?'备份中的分类和步骤批注也会合并到当前菜谱，并同步给其他设备。':'共享菜谱不会改变。'
+   if(!await ask(undo?'切回上一份本机备份？':'恢复本机备份？','将替换 '+profile.entries.length+' 道菜对应的本机私人资料。'+impact+' 恢复前的资料会保留为上一份副本。',undo?'切回备份':'确认恢复',true))return
+   await put(before,{...before,...restored,personal:personal.reconcilePersonal(restored.book||before.book,profile),personalId:lib.randomUUID()},true)
+   if(restored.book)Background.pending()
+   paint(true);SyncUI.center();toast('已恢复本机备份')
   }finally{locked=false;schedule()}
  }
  async function install(input){
   await ready()
   if(isReader()){
-   if(input?.type!=='makabaka-personal-v1')throw Error('请选择从普通用户模式导出的个人备份。')
-   return restorePrivate(input.personal)
+   if(input?.type!=='makabaka-personal-v1')throw Error('请选择这本菜谱对应的手机备份。')
+   return restorePrivate(input.personal,false,input.sharedDraft)
   }
-  if(input?.type==='makabaka-personal-v1')throw Error('个人备份只能在普通用户模式恢复。')
+  if(phoneView&&!Modes.solo)throw Error('手机导入整本菜谱请切换至单机模式。')
+  if(input?.type==='makabaka-personal-v1')throw Error('请连接原菜谱本后再恢复个人备份。')
   const book=lib.loadCatalog(input||[])
   if(Modes.solo)book.libraryId||=lib.randomUUID()
   const imported=input?.mobile?.base
@@ -416,7 +448,7 @@ const Phone=(()=>{
  }
  async function undo(){
   const saved=await previous()
-  if(isReader())return restorePrivate(saved,true)
+  if(isReader())return saved?.type==='makabaka-personal-v1'?restorePrivate(saved.personal,true,saved.sharedDraft):restorePrivate(saved,true)
   if(!saved)throw Error('没有上一份手机副本。')
   if(!await ask(Modes.device?'切回上一份本机副本？':'切回上一份手机副本？',Modes.solo?'当前内容会保留为上一份副本。':'当前内容也会保留为上一份副本。确认后需重新选择同步方式。','切回副本'))return
   await put(local,Modes.solo?{book:saved.book,base:saved.book,pending:[]}:{...saved,paused:true,restoredBase:true},true)
@@ -424,7 +456,7 @@ const Phone=(()=>{
  }
  function previous(){return read(isReader()?'previous:'+local.book.libraryId:'previous')}
  function backup(){
-  if(isReader())return {type:'makabaka-personal-v1',exportedAt:time(),personal:local.personal}
+  if(isReader())return engine.deviceBackup(local)
   const {book,pending,base}=local
   const mobile={format:1,exportedAt:time(),pendingCount:pending.length}
   if(pending.length&&(!local.paused||local.restoredBase)&&book.libraryId){
@@ -436,7 +468,7 @@ const Phone=(()=>{
  function state(){return {local,online,auth,issue,conflict,target,syncing:!!task}}
  async function unpair(switching=false){
   if(locked)return
-  const hint=isReader()?'公共副本和个人资料仍保留在本设备，不会上传。'+(switching?'更换地址前请先导出个人备份。':''):switching?'手机菜谱和待同步修改会留在原电脑地址下。请先导出手机备份。':'手机菜谱和待同步修改会保留。'
+  const hint=isReader()?'本机副本和未同步修改仍会保留，重新配对后继续同步。'+(switching?'更换地址前请先导出个人备份。':''):switching?'手机菜谱和待同步修改会留在原电脑地址下。请先导出手机备份。':'手机菜谱和待同步修改会保留。'
   if(!await ask(switching?'更换电脑？':'断开与电脑的配对？',hint+' 将尝试撤销原电脑上的授权。',switching?'更换电脑':'断开配对',true))return
   locked=true
   try{
@@ -450,12 +482,12 @@ const Phone=(()=>{
    catch{throw Error('未能清除本机配对，请重新打开应用再试。')}
    token='';target=null;conflict=null;issue=''
    Background.unpair()
-   auth=false;info={authorized:true,local:false,video:{}}
+   denied=true;auth=false;online=true;info={authorized:true,local:false,video:{}}
    if(switching){
     if(!Offline.send({type:'changeComputer'}))location.href='makabaka://disconnect'
     return
    }
-   if(local)SyncUI.center()
+   if(local){paint();SyncUI.center()}
    toast(revoked?'已断开配对':'已断开，请在电脑上核对授权')
   }finally{locked=false}
  }
@@ -465,5 +497,5 @@ const Phone=(()=>{
   run(()=>unpair(true))
  },true)
  window.addEventListener('online',()=>{if(active())schedule(100)})
- return {get active(){return active()},isReader,enterReader,orphaned:()=>isReader()&&local?snapshot().orphaned:[],state,paired,api,synchronize,poll,backup,install,undo,unpair,hasPrevious:()=>previous().then(Boolean)}
+ return {get active(){return active()},isReader,canChange,enterReader,orphaned:()=>isReader()&&local?snapshot().orphaned:[],state,paired,api,synchronize,poll,backup,install,undo,unpair,hasPrevious:()=>previous().then(Boolean)}
 })()

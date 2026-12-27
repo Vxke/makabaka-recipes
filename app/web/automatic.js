@@ -77,10 +77,10 @@ const Background=(()=>{
   }
   const {enabled,permission,notifyConflict,notifySuccess,lastAt,lastStatus,scheduled,message}=settings
   const last=lastAt?new Date(lastAt).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):''
-  const note=Modes.cloud?(enabled?'使用 Wi-Fi 或移动网络检查云端更新，实际时间由系统安排。':'仍可打开应用手动检查更新。'):enabled&&scheduled?'连接 Wi-Fi 后尝试同步，约每 15 分钟检查一次。':enabled?'请使用 1.7 电脑端，在家中 Wi-Fi 下完成配对和首次同步。':'仍可打开应用手动检查更新。'
+  const note=Modes.cloud?(enabled?'使用 Wi-Fi 或移动网络检查云端更新，实际时间由系统安排。':'仍可打开应用手动检查更新。'):enabled&&scheduled?'连接 Wi-Fi 后尝试同步，约每 15 分钟检查一次。':enabled?'请使用 1.8 电脑端，在家中 Wi-Fi 下完成配对和首次同步。':'仍可打开应用手动检查更新。'
   box.innerHTML=`<div class="auto-summary ${enabled&&scheduled?'on':''}"><div>${ic('refresh-cw')}后台同步${status()}</div>
-   <p>${note}</p>${last?`<small>上次检查　${esc(last)} · ${esc(labels[lastStatus]||'已检查')}</small>`:'<small>还没有后台检查记录</small>'}</div>
-  ${row('enabled','后台自动同步',Phone.isReader()?'只接收公共菜谱更新，个人资料不会上传。':'不用打开应用，也能同步菜谱。',enabled,saving)}
+   <p>${note}</p>${last?`<small>上次检查　${esc(last)} · ${esc(Phone.isReader()&&!Phone.canChange()&&['synced','idle'].includes(lastStatus)?'已检查菜谱更新':labels[lastStatus]||'已检查')}</small>`:'<small>还没有后台检查记录</small>'}</div>
+  ${row('enabled','后台自动同步',Phone.isReader()&&!Phone.canChange()?'应用关闭时也会尝试获取菜谱更新。':'应用关闭时也会尝试同步菜谱、批注和分类。',enabled,saving)}
   <h3>通知偏好</h3>
   ${row('notifyConflict','需要核对时提醒','有冲突、换菜谱本或需要配对时通知。',notifyConflict,saving||!enabled)}
   ${row('notifySuccess','同步完成时提醒','仅在有内容更新时通知。',notifySuccess,saving||!enabled)}

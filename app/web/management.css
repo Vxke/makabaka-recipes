@@ -1,0 +1,26 @@
+.management .hero{height:auto;min-height:154px;margin:24px auto 26px;padding:22px 34px;border-radius:20px;background:#fff0dc}
+.management .hero .cloth{left:76%}
+.management .hero .chef{max-height:92%;width:19%;height:auto;object-fit:contain;right:3%;top:50%;transform:translateY(-50%)}
+.management .hero .welcome{display:flex;flex-wrap:wrap;align-items:center;gap:12px 36px;width:76%;margin:0}
+.management .hero h1{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;font-size:28px;letter-spacing:.02em;line-height:1.4;color:#422d21}
+.management .hero h1 small{font:500 14px/1.5 system-ui,'Microsoft YaHei',sans-serif;letter-spacing:0;color:#89654e;margin-top:7px}
+.management .hero .lookup{flex:1;min-width:245px;margin:0;height:49px;border-radius:13px}
+.management .hero .random{display:none}
+.management .hero .search input{font-size:15px}
+.management .hero .search{padding:0 10px}
+.management .admin-connect{border:1px solid #efc59c;background:#fff7ea;border-radius:12px;padding:0 14px;color:#9f3b19;font-weight:600;gap:6px;min-height:40px}
+.management .admin-connect .ico{height:18px;width:18px}
+.management .reader-codes{grid-template-columns:minmax(0,1fr)}
+@media(max-width:980px){
+ .management .hero{padding:16px 22px}
+ .management .hero .welcome{gap:7px 18px;width:75%}
+ .management .hero .lookup{flex-basis:100%;order:3}
+ .management .hero .chef{right:3%;height:auto;width:20%;top:50%;transform:translateY(-50%)}
+ .management .hero h1{font-size:23px}.management .hero h1 small{margin-top:2px;font-size:13px}
+}
+@media(max-width:550px){
+ .management .hero .welcome{width:100%;justify-content:space-between}
+ .management .hero .chef,.management .hero .cloth{display:none}
+ .management .hero{min-height:0;margin:14px auto 18px;padding:15px 14px}
+ .management .hero .lookup{min-width:0;height:44px}.management .admin-connect{font-size:13px}
+}

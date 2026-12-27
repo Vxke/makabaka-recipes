@@ -7,6 +7,9 @@ const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id
 // Bind a trusted token to its exact role. The 1.5.x server must never be able
 // to read a 1.6 reader token as an unrestricted legacy device after a downgrade.
 const deviceHash = (token, role) => createHash('sha256').update('makabaka-device-v16\0' + role + '\0' + token).digest('hex')
+// Bind limited edits to a fresh pairing. Changing a flag on an old record
+// must not turn an old read-only token into a writable device credential.
+const mobileHash = token => createHash('sha256').update('makabaka-mobile-v18\0' + token).digest('hex')
 const roles = ['admin', 'reader']
 const cleanName = raw => {
   if (raw === undefined || raw === '') return '已配对设备'
@@ -22,14 +25,17 @@ export function pairedDevices(store, saved = []) {
   let entries = saved.map(d => {
     if (!record(d) || !uuid.test(d.id) || ids.has(d.id) || !/^[a-f0-9]{64}$/.test(d.digest) ||
         (d.role !== undefined && !roles.includes(d.role)) ||
+        (d.mobileChanges !== undefined && (d.mobileChanges !== true || d.role !== 'reader')) ||
         !Number.isFinite(Date.parse(d.createdAt))) fail(400, '可信设备信息不完整')
     ids.add(d.id)
-    return { id: d.id, createdAt: d.createdAt, name: cleanName(d.name), digest: d.digest, role: d.role }
+    return { id: d.id, createdAt: d.createdAt, name: cleanName(d.name), digest: d.digest, role: d.role,
+      ...(d.mobileChanges ? { mobileChanges: true } : {}) }
   }).filter(d => d.role !== undefined)
   const temporary = new Map()
   function trusted(token) {
     const digests = { admin: deviceHash(token, 'admin'), reader: deviceHash(token, 'reader') }
-    return entries.find(d => d.digest === digests[d.role])
+    const mobile = mobileHash(token)
+    return entries.find(d => d.digest === (d.mobileChanges ? mobile : digests[d.role]))
   }
   async function save(next) {
     await store?.saveDevices(next)
@@ -42,23 +48,26 @@ export function pairedDevices(store, saved = []) {
     },
     find(token) {
       if (typeof token !== 'string' || token.length !== 43) return undefined
-      if (temporary.has(token)) return { id: '', remember: false, role: temporary.get(token) }
+      if (temporary.has(token)) return { id: '', remember: false, ...temporary.get(token) }
       const entry = trusted(token)
-      return entry ? { id: entry.id, remember: true, role: entry.role } : undefined
+      return entry ? { id: entry.id, remember: true, role: entry.role,
+        ...(entry.mobileChanges ? { mobileChanges: true } : {}) } : undefined
     },
-    async issue({ remember = false, name }, role) {
+    async issue({ remember = false, name }, role, mobileChanges = false) {
       if (!roles.includes(role)) fail(403, '请使用电脑上的有效配对码')
+      const access = { role, ...(role === 'reader' && mobileChanges ? { mobileChanges: true } : {}) }
       if (typeof remember !== 'boolean') fail(400, '请明确选择是否记住此设备')
       const token = randomBytes(32).toString('base64url')
       if (!remember) {
         if (temporary.size >= 64) temporary.delete(temporary.keys().next().value)
-        temporary.set(token, role)
-        return { token, remember, role, deviceId: '' }
+        temporary.set(token, access)
+        return { token, remember, ...access, deviceId: '' }
       }
       if (entries.length >= 64) fail(400, '已记住 64 台设备，请在电脑端移除不再使用的设备')
-      const entry = { id: randomUUID(), name: cleanName(name), createdAt: new Date().toISOString(), role, digest: deviceHash(token, role) }
+      const entry = { id: randomUUID(), name: cleanName(name), createdAt: new Date().toISOString(), ...access,
+        digest: access.mobileChanges ? mobileHash(token) : deviceHash(token, role) }
       await save([entry, ...entries])
-      return { token, remember, role, deviceId: entry.id }
+      return { token, remember, ...access, deviceId: entry.id }
     },
     list: () => entries.map(({ id, name, createdAt, role }) => ({ id, name, createdAt, role })),
     async forget(token) {

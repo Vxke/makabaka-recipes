@@ -386,6 +386,29 @@ export function editCatalog(catalog, body) {
     ...recipe, ...fields, version: recipe.version + 1, updatedAt,
   })
   switch (action) {
+    case 'addStepNote':
+    case 'deleteStepNote': {
+      const recipe = selected(recipes, body.recipeId, '菜谱')
+      const step = recipe.steps[body.stepIndex]
+      if (recipe.version !== body.version || !Number.isInteger(body.stepIndex) || !step ||
+          step.text !== body.stepText || (step.rowId || '') !== body.stepId)
+        fail(409, '步骤已变化，请核对后重新操作')
+      let changed
+      if (action === 'addStepNote') {
+        const note = {rowId:createId(body, step.notes.map(n=>({id:n.rowId}))), title:'', text:body.text, source:'personal'}
+        changed = {...step, notes:stepNotes([...step.notes,note], tips)}
+      } else if (body.noteIndex === -1) {
+        if (!step.note || step.note !== body.expected) fail(409,'批注已变化，请核对后再删除')
+        changed = {...step, note:''}
+      } else {
+        const i = body.noteIndex
+        if (!Number.isInteger(i) || !step.notes[i] || JSON.stringify(step.notes[i]) !== JSON.stringify(body.expected))
+          fail(409,'批注已变化，请核对后再删除')
+        changed = {...step, notes:step.notes.filter((_,j)=>j!==i)}
+      }
+      const next = update(recipe,{steps:recipe.steps.map(s=>s===step?changed:s)})
+      return {...catalog, recipes:recipes.map(r=>r===recipe?next:r)}
+    }
     case 'favorite': {
       const recipe = selected(recipes, id, '菜谱')
       if (recipe.version !== body.version) fail(409, '这道菜已有更新，请重新核对收藏')

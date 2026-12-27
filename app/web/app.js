@@ -10,6 +10,10 @@ const panel=$('#panel'), confirmBox=$('#confirm')
 let categories=[],tips=[],overlay=false,epoch=0
 const levels=['简单','适中','挑战']
 const android=navigator.userAgent.includes('MakabakaAndroid')
+// Presentation is chosen by the client. Credentials and the storage boundary are checked separately.
+let phoneView=android||/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent)||new URLSearchParams(location.search).get('view')==='phone'
+document.body.classList.toggle('management',!phoneView)
+if(phoneView)document.title='玛卡巴卡菜谱'
 const changeComputer=android?'<a href="makabaka://disconnect" class="switch">更换电脑</a>':''
 const tokenKey='mkbk-pair'
 let token=''
@@ -71,7 +75,7 @@ function pairPanel(){
  if(Modes.cloud)return Modes.status()
  statusLabel('等待配对','')
  if($('#pair')&&!$('#start').hidden)return
- welcome(`<h2>连接我的菜谱本</h2><p>输入电脑端「设备与存储」中的 8 位配对码</p><p class="reader-pair-hint">只看菜谱、自己记心得，请用普通用户码。管理公共菜谱才需要管理员码。</p>
+ welcome(`<h2>连接我的菜谱本</h2><p>输入电脑端「设备与存储」中的 8 位配对码</p><p class="reader-pair-hint">配对后，首页显示「可双向同步」时即可调整分类和增删步骤批注。</p>
  <form id="pair"><input required inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" aria-label="配对码" placeholder="配对码">${SyncUI.pairFields()}<div class="error" hidden></div><button class="btn primary">配对并打开</button></form>${Offline.pairNotice()}<p class="hint">${esc(location.host)}</p>${changeComputer}`)
  Offline.refresh()
 }
@@ -158,7 +162,7 @@ async function synchronize(force=false){
  if(info?.offline&&revision)return
  if(syncing){if(force)syncingAgain=true;return}
  const source=panel.firstElementChild
- const paused=()=>confirmBox.open||source!==panel.firstElementChild||!force&&(busy||overlay||['groups','group-edit','assign','manage','arrange','edit','cook','record-edit','record-photo','record-target'].includes(screen)||Organize.paused())
+ const paused=()=>confirmBox.open||source!==panel.firstElementChild||!force&&(busy||overlay||['dish-note','groups','group-edit','assign','manage','arrange','edit','cook','record-edit','record-photo','record-target'].includes(screen)||Organize.paused()||phoneView&&(PhoneMenu.paused()||DishNotes.paused()))
  syncing=true
  try{
   const fresh=await api('status')
@@ -240,8 +244,16 @@ function meta(r,details=false){
  return `<span class="meta"><span>${ic('clock')}${r.minutes} 分钟</span><span>${ic('chart-no-axes-column')}${r.difficulty}</span>${details?`<span>${ic('users')}${r.servings} 人份</span>`:''}<span class="tag" title="${esc(labels.join(' · '))}">${esc(caption)}</span></span>`
 }
 function render(){
- const reader=Phone.isReader()
- ReaderUI.chrome(reader)
+ if(Phone.isReader())phoneView=true
+ if(phoneView){
+  document.body.classList.remove('management')
+  document.title='玛卡巴卡菜谱'
+  return PhoneMenu.render()
+ }
+ ReaderUI.chrome(false)
+ const heading=$('.welcome h1')
+ heading.innerHTML='菜谱管理<small>'+recipes.length+' 道菜 · '+categories.length+' 个分类</small>'
+ if(!$('.admin-connect'))$('.welcome').insertAdjacentHTML('beforeend','<button class="admin-connect" data-action="connection">'+ic('smartphone')+'连接手机</button>')
  filter()
  $$('nav button[data-action=home],nav button[data-action=favorites]').forEach((b,i)=>{b.classList.toggle('active',!!i===favorites);b.setAttribute('aria-pressed',String(!!i===favorites))})
  $('#collection').textContent=favorites?'我的收藏':'全部菜谱'
@@ -253,11 +265,11 @@ function render(){
  if(category==='未分类'||recipes.some(r=>!r.categoryIds.length))groups.push({id:'未分类',name:'未分类'})
  filters.innerHTML=groups.map((c,i)=>`<button data-action="filter" data-id="${esc(c.id)}" data-name="${esc(c.name)}" aria-pressed="${c.id===category}" class="${c.id===category?'active':''}">${i?esc(c.icon):ic('layout-grid')}${esc(c.name)}</button>`).join('')
  filters.scrollLeft=offset
- $('#grid').innerHTML=shown.map(r=>`<article class="card" data-key="${r.id}"><button class="tile" data-action="detail" data-id="${r.id}">${cover(r)}<span class="card-text"><span class="card-title">${esc(r.title)}</span>${meta(r)}</span></button>${heart(r)}${reader?'':`<button class="card-menu" data-action="manage" data-id="${r.id}" aria-label="管理${esc(r.title)}" title="管理菜谱">${ic('ellipsis')}</button>`}</article>`).join('')
+ $('#grid').innerHTML=shown.map(r=>`<article class="card" data-key="${r.id}"><button class="tile" data-action="detail" data-id="${r.id}">${cover(r)}<span class="card-text"><span class="card-title">${esc(r.title)}</span>${meta(r)}</span></button>${heart(r)}<button class="card-menu" data-action="manage" data-id="${r.id}" aria-label="管理${esc(r.title)}" title="管理菜谱">${ic('ellipsis')}</button></article>`).join('')
  Organize.updateSelection()
  if(!shown.length){
   const clear=category!=='全部'||$('#query').value.trim()
-  $('#grid').innerHTML=`<div class="empty">${ic(clear?'search':favorites?'heart':'book-open')}<h3>${clear?'没有匹配的菜谱':favorites?'还没有收藏':info?.offline?'离线副本里还没有菜谱':reader?'还没有公共菜谱':'记录你的第一道菜'}</h3><p>${clear?'换个关键词或分类试试。':info?.offline?'连接电脑后可以更新菜谱和收藏。':favorites?'点一下菜谱封面上的爱心，就能在这里找到它。':reader?'管理员添加菜谱后，这里会显示更新。':'手动写下做法，或从一条视频开始。'}</p>${clear?btn('clear','清除筛选'):favorites?btn('home','浏览菜谱'):info?.offline||reader?'':btn('new','新建菜谱','plus','primary')}</div>`
+  $('#grid').innerHTML=`<div class="empty">${ic(clear?'search':favorites?'heart':'book-open')}<h3>${clear?'没有匹配的菜谱':favorites?'还没有收藏':info?.offline?'离线副本里还没有菜谱':'记录你的第一道菜'}</h3><p>${clear?'换个关键词或分类试试。':info?.offline?'连接电脑后可以更新菜谱和收藏。':favorites?'点一下菜谱封面上的爱心，就能在这里找到它。':'手动写下做法，或从一条视频开始。'}</p>${clear?btn('clear','清除筛选'):favorites?btn('home','浏览菜谱'):info?.offline?'':btn('new','新建菜谱','plus','primary')}</div>`
  }
 }
 function resetList(fav=false){
@@ -311,6 +323,7 @@ async function leave(fromBack=false){
   if(importHasText()&&!await ask('放弃这次导入？','关闭后，链接、字幕、追加要求和已粘贴的结果都会清空。','放弃导入',true))return
   importData={}
  }else if(dirty&&!await ask('放弃未保存的修改？','关闭后，本次未保存的内容会丢失。','放弃修改',true))return
+ if(screen==='dish-note')return DishNotes.back()
  if(ReaderUI.handles(screen))return ReaderUI.back()
  if(Records.handles(screen))return Records.back()
  if(screen==='group-edit'){Organize.action('group-cancel',panel);return}
@@ -355,12 +368,12 @@ function detail(r){
  formOrigin=''
  show('detail','菜谱详情',`<div class="content detail">
  <div class="detail-top">${cover(r)}<div><h2>${esc(r.title)}</h2>${meta(r,true)}
- <div class="cluster recipe-actions">${btn('cook','开始做饭','cooking-pot','primary')}${info.offline||Phone.isReader()?'':btn('edit','编辑菜谱','pencil')}${heart(r)}${info.offline||Phone.isReader()?'':ib('remove','trash-2','删除菜谱')}</div></div></div>
- ${Records.summary(r)}${ReaderUI.unmatched(r)}
+ <div class="cluster recipe-actions">${btn('cook','开始做饭','cooking-pot','primary')}${phoneView?'':(info.offline?'':btn('edit','编辑菜谱','pencil'))+heart(r)+(info.offline?'':ib('remove','trash-2','删除菜谱'))}</div></div></div>
+ ${phoneView?'':Records.summary(r)}${ReaderUI.unmatched(r)}
  <h3>${ic('salad')}食材清单<small>${r.ingredients.length} 种</small></h3>
  <div class="ingredients">${r.ingredients.map(i=>`<label><input type="checkbox"><span>${esc(i.name)}</span><b>${esc(i.amount)}</b></label>`).join('')}</div>
  <h3>${ic('cooking-pot')}烹饪步骤<small>${r.steps.length} 步</small></h3>
- ${r.steps.map((s,i)=>`<div class="step"><b>${i+1}</b><div><p>${esc(s.text)}</p>${s.note?`<div class="note">${ic('lightbulb')}<span>${esc(s.note)}</span></div>`:''}${Tips.detail(s)}${ReaderUI.notes(s,i)}</div></div>`).join('')}
+ ${r.steps.map((s,i)=>`<div class="step"><b>${i+1}</b><div><p>${esc(s.text)}</p>${DishNotes.step(s,i)}</div></div>`).join('')}
  ${r.sourceUrl&&!info.offline?`<a class="source" href="${esc(r.sourceUrl)}" rel="noopener noreferrer" target="${android?'_self':'_blank'}">${ic('external-link')} 查看原视频 · ${esc(new URL(r.sourceUrl).hostname)}</a>`:''}
  <div class="error" hidden></div></div>`,'wide')
  Cook.restoreIngredients(r)
@@ -697,7 +710,7 @@ async function parseRecipe(){
 function devices(){
  if(Modes.device)return Modes.devices()
  const preview=info.memory
- return `<div class="devices"><p class="version-label">玛卡巴卡菜谱 · 1.7.0</p>
+ return `<div class="devices"><p class="version-label">玛卡巴卡菜谱 · 1.8.1</p>
  ${Modes.card()}${Offline.deviceCard()}${SyncUI.tools()}
  ${Background.autoStartBox()}
  ${info.local&&info.backupWarning?'<div class="error">'+esc(info.backupWarning)+'</div>':''}
@@ -705,7 +718,7 @@ function devices(){
  `<div class="pairing"><h3>${ic('smartphone')}连接手机</h3>
  <p>让手机和电脑连接同一家庭网络，在安卓客户端输入下方地址，再输入配对码。</p>
  <div id="pc-addresses">${Background.addresses()}</div>
- <div class="reader-codes"><div><div class="row">普通用户码 <strong id="pc-reader-code">${esc(info.readerCode||"暂不可用")}</strong></div><p>给家人朋友使用。个人内容仅在他们自己的设备上保存。</p></div><div><div class="row">管理员码 <strong id="pc-pair-code">${esc(info.code)}</strong></div><p>可以修改、删除公共菜谱。请仅提供给管理者。</p></div></div>
+ <div class="reader-codes"><div><div class="row">设备配对码 <strong id="pc-reader-code">${esc(info.readerCode||"暂不可用")}</strong></div><p>手机可浏览菜谱、调整分类和增删步骤批注。</p></div></div>
  <small>重启服务后配对码会更换。请仅在可信的家庭网络中使用。</small></div>`:
  Phone.active?`<h3>${ic('monitor')}同步电脑</h3><code>${esc(location.host)}</code><p>本机菜谱按电脑地址分别保存。换地址前，请先同步或导出备份。</p><div class="cluster">${token?btn('sync-unpair','断开配对','smartphone'):''}${changeComputer}</div>`:
  `<h3>${ic('monitor')}已连接电脑</h3><code>${esc(location.host)}</code><p>菜谱保存在电脑上。换手机时，连接这台电脑并重新配对即可。</p>
@@ -730,17 +743,17 @@ function configMarkup({llm,agent}){
  <label>电脑上的工具${selectMap('agentType',{off:'未启用 · 可选 Codex 或 AGY',codex:agentNames.codex,agy:agentNames.agy,http:agentNames.http},agent.type==='http'&&!agent.endpoint?'off':agent.type)}</label>
  <p class="hint" id="local-hint">选择已安装并登录的命令行工具。只有桌面聊天窗口时，可在视频导入中使用「手动交接」。</p>
  <div id="cli"><div class="hint" id="detected"></div>
- <label class="checkbox"><input type="checkbox" name="allowMobile" ${agent.allowMobile?'checked':''}>允许已配对的管理员设备调用此工具</label>
+ <label class="checkbox"><input type="checkbox" name="allowMobile" ${agent.allowMobile?'checked':''}>允许兼容旧版的已授权设备调用此工具</label>
  <p class="hint">工具可使用电脑上已登录的账号并调用云端模型。只向可信设备开放。切换工具后需重新开启。</p></div>
  <div id="http"><label>本机服务地址<input type="url" maxlength="2048" name="agentEndpoint" value="${esc(agent.endpoint)}" placeholder="http://127.0.0.1:8791/recipe"></label>${keyField('agent',agent.hasKey)}
- <p class="hint">供已运行的本地 HTTP 服务使用。留空停用。配置后已配对的管理员设备可以提交链接。</p></div>
+ <p class="hint">供已运行的本地 HTTP 服务使用。留空停用。配置后兼容旧版的已授权设备可以提交链接。</p></div>
  <h3>${ic('sparkles')}大模型 API</h3>
  <label>解析模式${selectMap('mode',{gemini:'Gemini · YouTube 公开视频',video_url:'兼容接口 · 视频文件直链',transcript:'兼容接口 · 仅解析字幕'},llm.mode)}</label>
  <p class="hint" id="mode-help"></p>
  <label>模型名称<input name="model" value="${esc(llm.model)}" maxlength="128" placeholder="服务商提供的模型名称"></label>
  <label>接口地址<input type="url" name="llmEndpoint" value="${esc(llm.endpoint)}" maxlength="2048"></label>
  ${keyField('llm',llm.hasKey)}
- <p class="hint">仅在信任的电脑上配置。密钥保存在电脑的 data/config.json 中，不会回传至手机。配置后已配对的管理员设备可发起调用，可能消耗额度。</p>
+ <p class="hint">仅在信任的电脑上配置。密钥保存在电脑的 data/config.json 中，不会回传至手机。配置后兼容旧版的已授权设备可发起调用，可能消耗额度。</p>
  </div><div class="footer"><div class="error" hidden></div><div class="cluster">${btn('close','取消')}<button class="btn primary">${ic('check')}保存设置</button></div></div></form>`
 }
 function updateSettings(){
@@ -755,7 +768,7 @@ function updateSettings(){
  $('[name="llmEndpoint"]').placeholder=mode==='gemini'?'留空使用官方 v1beta 地址':'https://服务商域名/v1/chat/completions'
 }
 async function settings(tab='providers',origin=''){
- if(Phone.isReader())return ReaderUI.settings()
+ if(phoneView&&!info.offline)return DishNotes.settings()
  if(info.offline)return Offline.settings()
  if(!info.local)tab='devices'
  const config=tab==='providers'?await api('config'):null
@@ -792,7 +805,12 @@ async function backup(){
 }
 async function repair(code,root=$('#pair')){
  const remember=!!root?.querySelector('[name=remember]')?.checked,name=root?.querySelector('[name=device]')?.value.trim()||(android?'安卓手机':'网页设备')
- const result=await api('pair','POST',{code,remember,name,clientVersion:'1.7.0'})
+ const existing=Phone.state().local
+ if(existing&&!Phone.isReader()&&existing.pending.length){
+  if(!await ask('旧版副本还有未同步的修改','建议先在同步中心导出整本备份，可在单机模式导入。重新配对后，原副本仍在手机里，但不会自动转入新连接。','我已备份，继续配对'))return
+ }
+ // This field negotiates LAN capabilities. Original 1.8 servers require this exact value.
+ const result=await api('pair','POST',{code,remember,name,clientVersion:'1.8.0'})
  token=result.token
  try{localStorage.setItem(tokenKey,token)}catch{}
  await Phone.paired(result)
@@ -827,7 +845,7 @@ async function run(task){
     try{await repair($('#confirm input').value);problem('已重新配对，请再次提交。')}catch(err){problem(err.message)}
    }
   }else problem(e.message)
-  if(e.status===409||e.status===404){
+  if((e.status===409||e.status===404)&&screen!=='dish-note'){
    if(['groups','manage','assign','arrange'].includes(screen)){
     Organize.finish();closePanel();toast('内容已在其他设备更新，请重新操作')
    }
@@ -840,7 +858,9 @@ async function action(b){
  const a=b.dataset.action
  if(a.startsWith('mode-'))return Modes.action(a,b)
  if(a==='retry')return synchronize(true)
- if(Phone.isReader()&&!ReaderUI.allowed(a))return
+ if(a.startsWith('dish-'))return DishNotes.action(a,b)
+ if(phoneView&&!DishNotes.allowed(a))return
+ if(Phone.isReader()&&!ReaderUI.allowed(a)&&a!=='sync-resolve')return
  if(a.startsWith('reader-'))return Phone.isReader()&&ReaderUI.action(a,b)
  if(a.startsWith('sync-'))return SyncUI.action(a,b)
  if(a.startsWith('auto-')&&info?.authorized)return Background.action(a,b)
@@ -881,6 +901,7 @@ async function action(b){
  if(a==='setup'){readImport();await settings('providers','import')}
  if(a==='settings'||a==='connection'){
   if(dirty&&!await ask('切换设置页？','本页未保存的修改会丢失。','放弃修改',true))return
+  if(a==='connection'&&phoneView&&Phone.isReader()&&Phone.state().local)return SyncUI.center()
   await settings(a==='settings'?'providers':'devices',formOrigin)
  }
  if(a==='backup')await backup()
@@ -908,7 +929,7 @@ document.addEventListener('paste',e=>{
  e.target.dispatchEvent(new Event('input',{bubbles:true}))
 })
 document.addEventListener('input',e=>{
- if(e.target.closest('#editor,#settings'))dirty=true
+ if(e.target.closest('#editor,#settings,#dish-note'))dirty=true
  if(e.target.closest('#import')&&e.target.name)markImportChange(e.target.name)
  if(e.target.id==='query')render()
  if(e.target.classList.contains('memo')){
@@ -928,6 +949,8 @@ document.addEventListener('submit',e=>{
  if(form.closest('#confirm'))return
  e.preventDefault()
  if(form.id==='pair')run(()=>repair($('#pair input').value))
+ if(form.id==='dish-note')return run(()=>saving(form,()=>DishNotes.save(form)))
+ if(phoneView&&form.id!=='reader-note')return
  if(Phone.isReader()&&!['rec-form','rec-target','reader-note'].includes(form.id))return
  if(form.id==='reader-note'&&Phone.isReader())run(()=>saving(form,()=>ReaderUI.save(form)))
  if(form.id==='editor')run(()=>saving(form,()=>saveRecipe(form)))

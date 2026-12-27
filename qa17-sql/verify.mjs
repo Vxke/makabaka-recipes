@@ -130,4 +130,76 @@ try {
   assert.equal((await rpc('status',replacement.admin_token)).role,'admin')
   assert.equal((await rpc('recipes',rotated.reader_token)).revision,capped.revision)
   ok('管理员与普通用户凭据可以分别重置，原授权立即失效，菜谱本和另一身份的授权均不受影响。')
+
+  // Simulate the pre-1.8 record in this disposable in-memory fixture.
+  await db.exec('update mkbk_private.cookbook set mobile_hash=null')
+  const upgraded=await ownerScript('init.sql')
+  assert.equal(upgraded.admin_token,null)
+  assert.match(upgraded.reader_token,/^[a-f0-9]{64}$/)
+  assert.notEqual(upgraded.reader_token,rotated.reader_token)
+  assert.equal((await rpc('status',rotated.reader_token)).mobileChanges,false)
+  const phone=upgraded.reader_token
+  const oldFull=await rpc('recipes',replacement.admin_token)
+  const mobileView=await rpc('recipes',phone)
+  assert.equal(mobileView.mobileChanges,true)
+  assert.equal(mobileView.revision,capped.revision)
+  assert.equal((await ownerScript('init.sql')).reader_token,null)
+  const mobilePost=snapshot=>{
+    const {promptSettings,...catalog}=loadCatalog(snapshot)
+    return {...post(catalog,snapshot.revision),mobileChanges:true}
+  }
+  const change=mobilePost(mobileView)
+  const dish=change.catalog.recipes[0]
+  dish.categoryIds=['quick','home']
+  dish.category='快手菜'
+  dish.version=2345
+  dish.updatedAt='2000-01-01'
+  dish.steps[0].note=''
+  dish.steps[0].notes.pop()
+  dish.steps[0].notes.push({rowId:randomUUID(),title:'',text:'留一点酱汁 🍳',source:'personal'})
+  await status('sync',rotated.reader_token,change,403)
+  await status('sync',replacement.admin_token,change,403)
+  await status('sync',phone,{...change,purgeIds:['deleted']},403)
+  await status('sync',phone,{...change,mobileChanges:false},403)
+  await status('sync',phone,{...change,personal:{}},403)
+  const invalid=[
+    c=>c.recipes.pop(), c=>c.recipes.reverse(), c=>c.trash.push(archived.trash[0]),
+    c=>c.categories[0].name='新分类', c=>c.tips.pop(), c=>c.promptSettings=oldFull.promptSettings,
+    (_,r)=>r.title='新标题', (_,r)=>r.cover='', (_,r)=>r.records=[{}],
+    (_,r)=>r.categoryIds=['quick','quick'], (_,r)=>r.categoryIds=['quick','bad'], (_,r)=>r.category='不存在',
+    (_,r)=>r.steps.reverse(), (_,r)=>r.ingredients.pop(), (_,r,s)=>s.text='改动', (_,r,s)=>s.note='改动',
+    (_,r,s)=>s.notes[0].text='改动', (_,r,s)=>s.notes[1].source='model', (_,r,s)=>s.notes[1].source='video',
+    (_,r,s)=>s.notes[1].rowId='n1', (_,r,s)=>s.notes[1].text='🍳'.repeat(1001),
+    (_,r,s)=>s.notes[1].text='　', (_,r,s)=>s.notes[1].title='太长'.repeat(41),
+    (_,r,s)=>s.notes[1]={tipId:'garlic',rowId:'added'}, (_,r,s)=>s.notes[1].unknown=true,
+  ]
+  for(const mutate of invalid){
+    const bad=structuredClone(change)
+    const recipe=bad.catalog.recipes[0]
+    mutate(bad.catalog,recipe,recipe.steps[0])
+    await status('sync',phone,bad,403)
+  }
+  assert.deepEqual(await rpc('recipes',replacement.admin_token),oldFull)
+  const result=await rpc('sync',phone,change)
+  assert.equal(result.revision,change.attempt)
+  assert.ok(result.mobileChanges&&!result.promptSettings&&!JSON.stringify(result).includes('SECRET_ADMIN'))
+  assert.deepEqual(result.recipes[0].steps,dish.steps)
+  await status('sync',phone,change,409)
+  const latest=await rpc('recipes',replacement.admin_token)
+  const expected={...oldFull.recipes[0],steps:dish.steps,categoryIds:dish.categoryIds,category:dish.category,
+    updatedAt:latest.recipes[0].updatedAt,version:oldFull.recipes[0].version+1}
+  assert.notEqual(expected.updatedAt,dish.updatedAt)
+  assert.deepEqual(latest.recipes,[expected,...oldFull.recipes.slice(1)])
+  assert.deepEqual(latest.promptSettings,oldFull.promptSettings)
+  assert.deepEqual(latest.tips,oldFull.tips)
+  const erase=mobilePost(result)
+  erase.catalog.recipes[0].steps[0].notes.pop()
+  erase.catalog.recipes[0].categoryIds=[]
+  erase.catalog.recipes[0].category=''
+  assert.equal((await rpc('sync',phone,erase)).recipes[0].steps[0].notes.length,1)
+  const another=await ownerScript('rotate-reader.sql')
+  await status('recipes',phone,null,401)
+  await status('recipes',rotated.reader_token,null,401)
+  assert.equal((await rpc('status',another.reader_token)).mobileChanges,true)
+  ok('旧设备保持只读。新设备可移动分类、同步和删除批注。拒绝越权与重复写入，私有内容完整保留。')
 } finally {await fixture.close()}

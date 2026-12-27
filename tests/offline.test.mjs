@@ -95,7 +95,7 @@ test('离线包需授权，携带静态页面、离线状态和只读菜谱，�
   const data = JSON.parse(files.get('api/recipes'))
   assert.ok(Number.isFinite(Date.parse(status.generatedAt)))
   assert.deepEqual(status, {
-    authorized: true, offline: true, memory: false, local: false, revision: before.revision, version: '1.7.0',
+    authorized: true, offline: true, memory: false, local: false, revision: before.revision, version: '1.8.1',
     libraryId: before.libraryId,
     video: { llm: false, agent: false }, generatedAt: data.generatedAt,
   })

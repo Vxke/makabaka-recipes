@@ -6,32 +6,21 @@ const ReaderUI=(()=>{
   'sync-center','sync-pair','sync-now','sync-unpair','sync-export','sync-load','sync-replace','sync-undo'])
  const allowed=a=>allowedActions.has(a)||a.startsWith('reader-')||a.startsWith('rec-')||a.startsWith('auto-')&&!['auto-read','auto-login'].includes(a)
  const handles=s=>s==='reader-note'||s==='reader-archive'
- let draft,archiveId,journalY=0
+ let draft,journalY=0
  const short=text=>Array.from((text||'').replace(/\s+/g,' ')).slice(0,45).join('')+(text?.length>45?'…':'')
- const privacy=()=>android?'收藏、批注、心得和照片仅在本机保存，管理员和其他设备看不到。':'收藏、批注、心得和照片只存在当前浏览器。清除网站数据会删除个人内容，请定期导出备份。'
+ const privacy=()=>'这里是旧版保存在本机的收藏、批注和心得，仅在这台设备上可见。'
  const rowButton=(a,id,label,icon,extra='')=>`<button type="button" data-action="reader-${a}" data-id="${esc(id)}" ${extra}>${ic(icon)}${esc(label)}</button>`
  function chrome(reader){
   if(reader&&!document.body.classList.contains('reader'))Organize.finish()
   document.body.classList.toggle('reader',reader)
-  $('#nav-title').textContent=reader?'全部菜谱':'菜谱本'
+  $('#nav-title').textContent=reader?'全部菜谱':'菜谱管理'
   $('#sort option[value=manual]').textContent=reader?'默认顺序':'手动排序'
  }
- function settings(){
-  formOrigin=''
-  show('settings','个人设置',`<div class="content devices reader-settings">
-   <p class="version-label">玛卡巴卡菜谱 · 1.7.0</p>
-   <h3>${ic('book-open')}普通用户</h3><p>公共菜谱由管理员维护，本机只接收更新。${privacy()}</p>
-   <div class="cluster">${btn('reader-journal','我的实践记录','notebook-pen')}${btn('sync-center','同步与个人备份','refresh-cw','primary')}</div>
-   ${Modes.card()}
-   ${Modes.cloud?`<h3>云端订阅</h3><code>${esc(Modes.source())}</code><div class="cluster">${btn('mode-connect','更换订阅码')}${btn('mode-logout','退出云端')}</div>`:`<h3>${ic('monitor')}同步电脑</h3><code>${esc(location.host)}</code>
-   <p>断开配对后，本机仍能查看已保存的菜谱和个人内容。请勿在公用设备上使用。</p>
-   <div class="cluster">${token?btn('sync-unpair','断开配对','unlink'):btn('sync-center','重新配对','smartphone')}${changeComputer}</div>`}
-   <div class="error" hidden></div></div>`)
- }
+ function settings(){return DishNotes.settings()}
  function chip(item,index,reading){
   const attrs='data-step="'+index+'"'
   return `<div class="reader-note" data-note-id="${esc(item.id)}">
-   <div class="reader-note-head"><strong>${ic('notebook-pen')}我的批注</strong>${reading?'':`<div class="reader-tools">
+   <div class="reader-note-head"><strong>${ic('notebook-pen')}旧版批注 · 仅本机</strong>${reading?'':`<div class="reader-tools">
     ${rowButton('edit',item.id,index?'编辑':'重新关联',index?'pencil':'link',attrs)}
     ${rowButton('remove',item.id,'删除','trash-2',attrs)}</div>`}</div>
    ${index?'':`<div class="reader-origin">原第 ${item.step} 步 · ${esc(item.stepText)}</div>`}
@@ -39,8 +28,7 @@ const ReaderUI=(()=>{
  }
  function notes(step,i,reading=false){
   if(!Phone.isReader())return ''
-  return (step.myNotes||[]).map(item=>chip(item,i+1,reading)).join('')+
-   (reading?'':`<button type="button" data-action="reader-add" data-step="${i+1}" class="reader-add" aria-label="在第 ${i+1} 步写我的批注">${ic('plus')}写我的批注</button>`)
+  return (step.myNotes||[]).map(item=>chip(item,i+1,reading)).join('')
  }
  function unmatched(r){
   if(!Phone.isReader()||!r.unmatchedNotes?.length)return ''
@@ -107,54 +95,34 @@ const ReaderUI=(()=>{
   }
  }
  function journal(y=0){
-  const orphans=Phone.orphaned()
-  const rows=recipes.map(r=>{
-   const latest=(r.records||[]).reduce((a,x)=>!a||a.date<x.date?x:a,null)
-   const count=r.steps.reduce((n,s)=>n+(s.myNotes?.length||0),r.unmatchedNotes?.length||0)
-   return {r,latest,count}
-  }).filter(x=>x.latest||x.count).sort((a,b)=>(b.latest?.date||'').localeCompare(a.latest?.date||''))
-  const items=rows.map(({r,latest,count})=>`<article class="reader-entry">
-   <button type="button" class="reader-open" data-action="reader-${latest?'history':'detail'}" data-id="${esc(r.id)}">
-    ${cover(latest?.photo?{cover:latest.photo}:r)}
-    <span><b>${esc(r.title)}</b><small>${latest?esc(latest.date)+' · 做过 '+r.records.length+' 次':'暂无实践记录'}</small>${latest?.note?`<span>${esc(short(latest.note))}</span>`:''}</span>${ic('chevron-right')}
-   </button>
-   <div class="reader-entry-links">
-    ${count?`<span>${count} 条批注${r.unmatchedNotes?.length?' · '+r.unmatchedNotes.length+' 条待关联':''}</span>`:''}
-    ${latest?rowButton('detail',r.id,'查看菜谱','book-open'):''}
-   </div></article>`).join('')
-  const removed=orphans.length?`<h3>${ic('folder-open')}已移除的菜谱</h3><p class="hint">公共菜谱已移除，本机收藏、批注和实践记录仍然保留。</p>
-   ${orphans.map(x=>`<article class="reader-entry"><button type="button" class="reader-open" data-action="reader-archive" data-id="${esc(x.recipeId)}">
-   <span><b>${esc(x.title)}</b><small>${x.favorite?'已收藏 · ':''}${x.notes.length} 条批注 · ${x.records.length} 次实践</small></span>${ic('chevron-right')}</button></article>`).join('')}`:''
-  show('reader-journal','我的实践记录',`<div class="content reader-journal"><p class="reader-privacy">${ic('notebook-pen')}${privacy()}</p>
-   ${items||removed?'':'<div class="rec-empty">'+ic('notebook-pen')+'<h3>还没有实践记录</h3><p>打开一道菜，点「记一次」写心得，或在步骤下写我的批注。</p></div>'}${items}${removed}
-   <div class="error" hidden></div></div>`)
+  const entries=Phone.state().local.personal.entries
+  const cards=entries.map(entry=>{
+   const live=recipes.find(r=>r.id===entry.recipeId)
+   return `<article class="reader-entry"><button type="button" class="reader-open" data-action="reader-archive" data-id="${esc(entry.recipeId)}">
+   <span><b>${esc(live?.title||entry.title)}</b><small>${entry.favorite?'已收藏 · ':''}${entry.notes.length} 条批注 · ${entry.records.length} 次实践</small></span>${ic('chevron-right')}</button>
+   ${live?rowButton('detail',entry.recipeId,'打开菜谱','book-open'):''}</article>`
+  }).join('')
+  show('reader-journal','旧版个人资料',`<div class="content reader-journal"><p class="reader-privacy">${ic('notebook-pen')}${privacy()}</p>
+   ${cards||'<p>没有旧版个人资料。</p>'}<div class="error" hidden></div></div>`)
   panel.scrollTop=y
  }
- function archive(id,y=0){
-  const item=Phone.orphaned().find(x=>x.recipeId===id)
+ function archive(id){
+  const item=Phone.state().local.personal.entries.find(x=>x.recipeId===id)
   if(!item)return journal(journalY)
-  archiveId=id
-  show('reader-archive','已移除的菜谱',`<div class="content reader-archive"><h3>${esc(item.title)}</h3>
-   <p class="reader-privacy">${ic('folder-open')}这里保存着本机的个人内容。公共菜谱恢复后，可在原菜谱下查看。</p>
-   ${item.favorite?rowButton('unfavorite',id,'取消收藏','heart'):''}
-   ${item.notes.map(n=>`<article class="reader-note"><strong>原第 ${n.step} 步 · ${esc(n.stepText)}</strong><p>${esc(n.text)}</p><div class="reader-tools">${rowButton('forget-note',n.id,'删除批注','trash-2')}</div></article>`).join('')}
+  show('reader-archive','旧版个人资料',`<div class="content reader-archive"><h3>${esc(item.title)}</h3>
+   <p class="reader-privacy">${ic('folder-open')}${item.favorite?'已收藏 · ':''}仅保存在本机</p>
+   ${item.notes.map(n=>`<article class="reader-note"><strong>原第 ${n.step} 步 · ${esc(n.stepText)}</strong><p>${esc(n.text)}</p></article>`).join('')}
    ${item.records.map(x=>`<article class="rec-item"><strong>${esc(x.date)} · ${x.rating} 分</strong>
     ${x.step?`<div class="reader-origin">原第 ${x.step} 步 · ${esc(x.stepText)}</div>`:''}
     ${x.photo?`<img class="reader-photo" src="${esc(x.photo)}" loading="lazy" alt="我的成品照片">`:''}
-    <p class="rec-text">${esc(x.note)}</p><div class="reader-tools">${rowButton('forget-record',x.id,'删除记录','trash-2')}</div></article>`).join('')}
-   <div class="error" hidden></div></div><div class="footer">${btn('close','返回实践记录','arrow-left')}</div>`)
-  panel.scrollTop=y
+    <p class="rec-text">${esc(x.note)}</p></article>`).join('')}
+   <div class="error" hidden></div></div><div class="footer">${btn('close','返回个人资料','arrow-left')}</div>`)
  }
  async function action(a,b){
   const id=b.dataset.id
   if(a==='reader-journal')return journal()
-  if(a==='reader-detail'||a==='reader-history'){
-   const r=recipes.find(x=>x.id===id)
-   if(!r)throw Error('没有找到这道菜，请重新打开。')
-   if(a==='reader-detail')return detail(r)
-   return Records.fromJournal(r)
-  }
-  if(a==='reader-add'||a==='reader-edit')return openNote(b)
+  if(a==='reader-detail')return detail(recipes.find(x=>x.id===id))
+  if(a==='reader-edit')return openNote(b)
   const view=visibleBook(),y=panel.scrollTop
   if(a==='reader-remove'){
    const recipeId=current.id
@@ -163,12 +131,6 @@ const ReaderUI=(()=>{
    return restoreDetail(recipeId,y)
   }
   if(a==='reader-archive'){journalY=y;return archive(id)}
-  if(screen!=='reader-archive')return
-  const caption={'reader-unfavorite':'取消收藏','reader-forget-note':'删除批注','reader-forget-record':'删除实践记录及照片'}[a]
-  if(!caption||!await ask(caption+'？','本机的这项个人内容会移除，无法撤销。',caption,true))return
-  if(a==='reader-unfavorite')await catalog('favorite',{id:archiveId,favorite:false},view)
-  else await catalog(a==='reader-forget-note'?'removeMyNote':'removeRecord',{id,recipeId:archiveId},view)
-  archive(archiveId,y)
  }
  return {chrome,settings,allowed,handles,notes,unmatched,back,save,journal,action}
 })()

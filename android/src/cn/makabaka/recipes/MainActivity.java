@@ -166,15 +166,15 @@ public final class MainActivity extends Activity {
     private void setup(String previous, String error) {
         disposeBrowser();
         root.removeAllViews();
-        LinearLayout col = panel("玛卡巴卡菜谱", "选择使用方式。每种模式单独保存，切换前请先备份。");
+        LinearLayout col = panel("玛卡巴卡菜谱", "在手机上选菜、跟着步骤做饭。连接后可查看是否支持双向同步。");
         if (!error.isEmpty()) add(col, text(error, 14, 0xffb43012, true), MATCH, WRAP, 14);
-        add(col, action("单机模式", false, v -> openMode("solo")), MATCH, WRAP, 22);
-        add(col, text("直接在这部手机上记菜谱，无需连接电脑。", 13, GRAY, false), MATCH, WRAP, 7);
-        add(col, action("云端模式", true, v -> openMode("cloud")), MATCH, WRAP, 18);
-        add(col, text("使用云端配置连接同一本菜谱，可通过 Wi-Fi 或移动数据同步。", 13, GRAY, false),
+        add(col, action("云端模式", true, v -> openMode("cloud")), MATCH, WRAP, 22);
+        add(col, text("使用网页端生成的手机连接码。电脑关机时也能从云端获取菜谱。", 13, GRAY, false),
             MATCH, WRAP, 7);
+        add(col, action("单机模式", false, v -> openMode("solo")), MATCH, WRAP, 18);
+        add(col, text("使用这部手机上的菜谱本。分类和批注只保存在本机。", 13, GRAY, false), MATCH, WRAP, 7);
         add(col, text("局域网模式", 18, INK, true), MATCH, WRAP, 28);
-        add(col, text("填写电脑上显示的地址。电脑关机时，仍可用原地址打开已保存的菜谱。", 14, GRAY, false),
+        add(col, text("连到同一家庭网络，输入电脑上显示的地址。若提示只读，请按页面指引重新配对。", 14, GRAY, false),
             MATCH, WRAP, 7);
         EditText entry = new EditText(this);
         entry.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -216,7 +216,7 @@ public final class MainActivity extends Activity {
                 add(col, action(address.origin(), false, v -> selectAddress(address)), MATCH, WRAP, 8);
             }
         }
-        add(col, text("局域网模式请仅在可信家庭网络中使用。换机或卸载前，请先导出备份。",
+        add(col, text("三种模式分别保存。切换、换机或卸载前请先备份。局域网模式仅限可信家庭网络。",
             13, GRAY, false), MATCH, WRAP, 23);
     }
 
@@ -286,6 +286,9 @@ public final class MainActivity extends Activity {
         }
         browser = w;
         w.setBackgroundColor(PAPER);
+        // The menu owns press-and-drag and horizontal note swipes. Avoid the
+        // edge stretch effect while preserving native scrolling and text selection.
+        w.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -296,7 +299,7 @@ public final class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setGeolocationEnabled(false);
-        s.setUserAgentString(s.getUserAgentString() + " MakabakaAndroid/1.7.0 MakabakaLocal/1.7.0");
+        LocalPage.identify(this, s);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, false);
         w.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
@@ -366,7 +369,6 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        // Card gestures belong to the page. Keep long presses available to editable fields.
         root.addView(w, 0, new FrameLayout.LayoutParams(MATCH, MATCH));
         root.postDelayed(timeout, 15000);
         w.loadUrl(target.startPage(mode));

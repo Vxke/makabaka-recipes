@@ -24,7 +24,7 @@ const Tips=(()=>{
  const resolved=n=>n.tipId?tipBy(n.tipId):n
  function sourceBadge(key){
   const origin=origins[originOf(key)]
-  return origin?`<small class="tp-source" data-source="${key}">${ic(origin.icon)}${key==='personal'&&Phone.isReader()?'作者备注':origin.name}</small>`:''
+  return origin?`<small class="tp-source" data-source="${key}">${ic(origin.icon)}${key==='personal'?'手写批注':origin.name}</small>`:''
  }
  function sourceChoices(selected){
   return `<fieldset class="tp-origins"><legend>注解来源</legend><div class="tp-sources">

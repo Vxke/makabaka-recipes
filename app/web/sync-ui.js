@@ -6,26 +6,63 @@ const SyncUI=(()=>{
  const fileInput=()=>`<input type="file" accept=".json,application/json" id="sync-file" hidden>${btn('sync-load','从备份恢复','hard-drive')}`
  const pairFields=()=>`<div class="sync-trust"><input name="device" maxlength="40" aria-label="设备名称" placeholder="设备名称（选填）"><label class="checkbox"><input name="remember" type="checkbox" ${Phone.active?'checked':''}>信任此设备，电脑重启后自动连接</label><small>仅在自己的设备上勾选。可在电脑端撤销授权。</small></div>`
  function start(){
-  if(Phone.isReader())return '<p class="hint">请用普通用户码连接原菜谱本，再恢复个人备份。</p>'
-  return `<div class="sync-start"><p class="hint">电脑没开？可以先用手机记菜谱，连接后再合并。</p><div class="cluster">${btn('sync-create','先在手机上用','smartphone')}${fileInput()}</div></div>`
+  if(phoneView||Phone.isReader())return '<p class="hint">首次连接请先配对。只想在手机上查看备份时，可选单机模式。</p>'
+  return `<div class="sync-start"><p class="hint">可以从菜谱备份导入本机查看。</p><div class="cluster">${phoneView?'':btn('sync-create','先在手机上用','smartphone')}${fileInput()}</div></div>`
+ }
+ // Capability and transfer progress are independent. A successful download
+ // with an old phone code must never turn the connection indicator green.
+ function phoneState({local,online,auth,issue,conflict,target}){
+  if(online===null&&!issue)return {badge:'验证中',title:'正在验证连接',note:'本机菜谱可以先查看。',ok:false}
+  const count=local.pending.length,cloud=Modes.cloud
+  const pair=online&&!auth,paused=!!(target||local.paused)
+  const source=cloud?'云端':'电脑'
+  const blocked=paused||conflict
+  const writable=Phone.canChange()
+  const readOnly=online&&auth&&!writable&&info?.mobileChanges!==true
+  const permission=readOnly?'只读连接':writable?'可双向同步':'等待验证'
+  const progress=pair?(cloud?'云端连接已失效':'电脑需要配对'):paused?'等待核对菜谱本':
+   conflict?'有 '+conflict.items.length+' 处需要核对':!online?source+'离线 · 本机副本':
+   issue?'更新未完成':count?count+' 项修改待同步':''
+  const badge=pair?(cloud?'连接失效':'需要配对'):blocked?'待核对':!online?'本机副本':
+   readOnly?permission:issue?'更新未完成':count?'待同步':permission
+  const note=issue||(pair?'本机内容已保留，请'+(cloud?'重新连接。':'重新配对。'):
+   paused?'核对菜谱本后再继续同步。':conflict?'请选择要保留的内容。':
+   !online?(writable?'修改先存本机，恢复连接后自动同步。':'可查看已下载的菜谱，恢复连接后检查权限。'):
+   readOnly?'可查看菜谱，不能移动分类或增删批注。':
+   !writable?'请检查更新，确认这台手机的连接权限。':
+   count?'修改已存本机，稍后自动同步。':'长按菜品移动分类，在步骤下添加或左滑删除批注。')
+  const ok=online&&auth&&writable&&!progress
+  const title=readOnly||ok?permission:progress||permission
+  const guide=readOnly?(cloud?(info?.mobileChanges===false?'code':'script'):'lan'):''
+  return {title,note,badge,pair,paused,ok,guide,progress,permission:online&&auth&&!blocked?permission:''}
+ }
+ function guideText(guide){
+  if(!guide)return ''
+  if(guide==='lan')return `<section class="sync-guide"><b>如何开启双向同步</b>
+   <p>请先将电脑端升级到 1.8 或更高版本。在同一局域网内，打开网页端「连接手机」，找到 8 位设备配对码。</p>
+   <p>在这部手机点「重新配对」，输入设备配对码。</p></section>`
+  const old=guide==='script'
+  return `<section class="sync-guide"><b>如何开启双向同步</b>
+   <p>${old?'云端未返回手机写入权限。请让维护者先核对云端脚本，再生成新的手机连接码。':'当前手机连接码只有查看权限。请向菜谱维护者索取支持双向同步的新码。'}</p>
+   <p>拿到新码后，点「重新连接」并粘贴完整连接码。</p>
+   <details><summary>维护者如何生成新码</summary>
+    <p>${old?'如果项目仍用 1.7 脚本，请先备份，再在原项目执行新版 cloud/init.sql，保存返回的手机密钥（reader_token）。':'请使用 1.8 或更高版本的手机密钥（reader_token）。已升级的项目无需重复执行脚本。'}</p>
+    <p>在新版网页端「设备与存储」中用新手机密钥重新连接原项目，再点「生成手机连接码」。只分享手机连接码。</p>
+   </details></section>`
  }
  function stateText(){
   const {local,online,auth,issue,conflict,target,syncing}=Phone.state()
   const count=local.pending.length
   if(Modes.solo)return {title:'单机模式',note:android?'只保存在这部手机':'只保存在当前浏览器',ok:true}
+  if(Phone.isReader())return phoneState(Phone.state())
   if(Modes.cloud){
    const pair=online&&!auth,paused=!!(target||local.paused)
-   const title=pair?'云端连接已失效':paused?'等待核对菜谱本':conflict?'有 '+conflict.items.length+' 处需要核对':issue?'更新未完成':!online?'云端离线 · 本机副本':count?count+' 项修改待同步':syncing?'正在检查云端':Phone.isReader()?'云端菜谱已更新':'已同步到云端'
-   const note=issue||(pair?'请重新连接，原数据已保留':paused?'核对后再更新本机副本':conflict?'请选择要保留的内容':Phone.isReader()?'仅接收更新，个人资料保存在本设备':!online||count?'修改保存在本机，联网后自动重试':'上次同步 '+stamp(local.last))
+   const title=pair?'云端连接已失效':paused?'等待核对菜谱本':conflict?'有 '+conflict.items.length+' 处需要核对':issue?'更新未完成':!online?'云端离线 · 本机副本':count?count+' 项修改待同步':syncing?'正在检查云端':'已同步到云端'
+   const note=issue||(pair?'请重新连接，原数据已保留':paused?'核对后再更新本机副本':conflict?'请选择要保留的内容':!online||count?'修改保存在本机，联网后自动重试':'上次同步 '+stamp(local.last))
    return {title,note,pair,paused,ok:!issue&&!pair&&!paused&&!conflict&&online&&!count}
   }
   const pair=online&&!auth
   const paused=target||local.paused
-  if(Phone.isReader()){
-   const title=pair?'请重新配对':paused?'待核对公共菜谱':issue?'更新未完成':!online?'离线查看':syncing?'正在检查公共菜谱':'公共菜谱已更新'
-   const note=pair?'原有个人资料仍在本设备':paused?'确认后再更新本机公共副本':issue?'请在同步中心查看原因':android?'个人资料只保存在这部手机':'个人资料只保存在当前浏览器'
-   return {title,note,pair,paused,ok:online&&!pair&&!paused&&!issue}
-  }
   if(paused&&!pair&&!(online&&auth&&target)){
    return {title:'已保存在手机',note:online?'连上电脑后再确认同步方式':'电脑离线 · 连上后再确认同步方式',pair,paused,ok:false}
   }
@@ -34,75 +71,77 @@ const SyncUI=(()=>{
   return {title,note,pair,paused,ok:!issue&&!pair&&!paused&&!conflict&&online&&!count}
  }
  function tools(){
-  if(Phone.isReader())return btn('sync-center','同步与个人备份','refresh-cw','primary')
+  if(Phone.isReader())return btn('sync-center','同步与备份','refresh-cw','primary')
   return `<div class="sync-tools">${Phone.active?btn('sync-center',Modes.solo?'本机备份':Modes.cloud?'同步与备份':'同步与手机备份','refresh-cw','primary'):''}${btn('sync-trash','回收站','trash-2')}${info.local?btn('sync-backups','自动备份','hard-drive')+(info.solo?'':btn('sync-devices','授权设备','smartphone')):''}</div>`
  }
  function refresh(){
   const {local,online,auth,conflict,target,syncing,issue}=Phone.state()
   if(!local)return
-  const {title,note,pair,paused,ok}=stateText()
+  const {title,note,pair,paused,ok,badge,guide,progress,permission}=stateText()
+  const icon=ok?'check':guide?'info':online===false?'wifi-off':'refresh-cw'
+  const check=guide?'检查更新':'立即同步'
+  const extra=guide?progress:!issue&&permission&&permission!==title?permission:''
   const banner=$('#offline-banner')
   banner.hidden=false;banner.classList.toggle('synced',!!ok)
-  banner.innerHTML=`${ic(ok?'check':!online?'wifi-off':'refresh-cw')}<div><b>${esc(title)}</b><span>${esc(note)}</span></div>${btn('sync-center',conflict?'去核对':Modes.solo?'本机备份':'同步中心')}`
-  if(Modes.device)statusLabel(Modes.solo?'单机模式':ok?'云端同步':'本机副本',ok?'ok':'cached')
-  else if(Phone.isReader())statusLabel(ok?'已连接':online?'待核对':'本机副本',ok?'ok':'cached')
+  banner.innerHTML=`${ic(icon)}<div><b>${esc(title)}</b><span>${esc(note)}</span></div>${btn('sync-center',conflict?'去核对':guide?'查看办法':Modes.solo?'本机备份':'同步中心')}`
+  if(badge){
+   statusLabel(badge,ok?'ok':'cached')
+   $('.status').title='同步与备份'
+   const message=$('#device-access')
+   if(message)message.textContent=title+' · '+note
+  }else if(Modes.device)statusLabel(Modes.solo?'单机模式':ok?'云端同步':'本机副本',ok?'ok':'cached')
   else statusLabel(ok?'已同步':!online?'手机存储':'待同步',ok?'ok':'cached')
   const box=$('#sync-box')
-  const key=JSON.stringify([local.id,online,auth,issue,conflict?.revision,conflict?.items.map(x=>x.key),target?.id,target?.revision])
+  const key=JSON.stringify([local.id,online,auth,issue,badge,guide,extra,conflict?.revision,conflict?.items.map(x=>x.key),target?.id,target?.revision])
   refreshTrash()
   if(!box||Modes.solo)return
   if($('#last-synced'))$('#last-synced').textContent=local.last?'上次同步 '+stamp(local.last):'还没有完成过同步'
   if(key!==viewKey){
    viewKey=key;shownConflict=conflict
    const q=local.pending
-   if(Phone.isReader()){
-    const entries=local.personal.entries
-    const total=key=>entries.reduce((sum,item)=>sum+item[key].length,0)
-    box.innerHTML=`<section class="sync-summary ${ok?'done':''}"><div>${ic(ok?'check':online?'refresh-cw':'wifi-off')}<strong>${esc(title)}</strong></div>
-      <p>${esc(issue||note)}</p><small>${local.book.recipes.length} 道公共菜谱 · ${entries.filter(e=>e.favorite).length} 道收藏 · ${total('notes')} 条批注 · ${total('records')} 条心得</small>
-      <div class="cluster">${btn('sync-now','检查更新','refresh-cw')}${pair?btn('sync-pair',Modes.cloud?'重新连接':'重新配对','smartphone','primary'):''}</div></section>
-      ${paused&&online&&auth&&target?`<section class="sync-choice"><h3>确认公共菜谱本</h3><p>${esc(target.reason)} ${Modes.cloud?'云端':'电脑'}有 ${target.count} 道，当前副本有 ${local.book.recipes.length} 道。</p>${btn('sync-replace',Modes.cloud?'使用云端的公共菜谱':'使用电脑的公共菜谱','','primary')}</section>`:''}`
-   }else box.innerHTML=`<section class="sync-summary ${ok?'done':''}"><div>${ic(ok?'check':online?'refresh-cw':'wifi-off')}<strong>${esc(title)}</strong></div>
-    <p>${esc(issue||note)}</p><small>${local.book.recipes.length} 道菜谱 · ${q.length} 项待同步</small>
-    <div class="cluster">${btn('sync-now','立即同步','refresh-cw')}${pair?btn('sync-pair',Modes.cloud?'重新连接':'重新配对','smartphone','primary'):''}</div></section>
-    ${paused&&online&&auth&&target?`<section class="sync-choice"><h3>确认要同步的菜谱本</h3><p>${esc(target.reason)}。${Modes.cloud?'云端':'电脑'}有 ${target.count} 道，本机有 ${local.book.recipes.length} 道。合并会保留双方独有内容，遇到冲突再逐项选择。也可只使用${Modes.cloud?'云端':'电脑'}内容，并在本机保留一份替换前的副本。</p><div class="cluster">${btn('sync-merge',Modes.cloud?'合并到云端':'合并到这台电脑','','primary')}${btn('sync-replace',Modes.cloud?'改用云端版本':'改用电脑版本')}</div></section>`:''}
+   box.innerHTML=`<section class="sync-summary ${ok?'done':''}"><div>${ic(icon)}<strong>${esc(title)}</strong></div>
+    <p>${extra?esc(extra)+' · ':''}${esc(issue||note)}</p><small>${local.book.recipes.length} 道菜谱 · ${q.length} 项待同步</small>
+    ${badge?'<small class="sync-last">'+esc(local.last?'上次同步 '+stamp(local.last):'还没有完成过同步')+'</small>':''}
+    ${guideText(guide)}
+    <div class="cluster">${btn('sync-now',check,'refresh-cw')}${pair||guide?btn('sync-pair',Modes.cloud?'重新连接':'重新配对','smartphone','primary'):''}</div></section>
+    ${paused&&online&&auth&&target?`<section class="sync-choice"><h3>核对菜谱本</h3><p>${esc(target.reason)}。对方有 ${target.count} 道，本机有 ${local.book.recipes.length} 道。</p><div class="cluster">${Phone.isReader()?'':btn('sync-merge',Modes.cloud?'合并到云端':'合并到这台电脑','','primary')}${btn('sync-replace',Modes.cloud?'使用云端版本':'使用电脑版本')}</div></section>`:''}
     ${conflict?conflicts(conflict):''}
     ${q.length?`<h3>待同步的修改<small>${q.length} 项</small></h3><div class="sync-queue">${q.slice(-50).reverse().map(x=>`<div><b>${esc(x.label)}</b><small>${esc(stamp(x.at).slice(5))}</small></div>`).join('')}</div>${q.length>50?'<small>显示最近 50 项，同步时会处理所有修改。</small>':''}`:''}`
   }
   const now=$('[data-action="sync-now"]')
-  if(now){now.disabled=syncing;now.textContent=syncing?(Phone.isReader()?'正在检查…':'正在同步…'):Phone.isReader()?'检查更新':'立即同步'}
+  if(now){now.disabled=syncing;now.textContent=syncing?(guide?'正在检查…':'正在同步…'):check}
   if($('#sync-box strong'))$('#sync-box strong').textContent=title
  }
  function center(){
   viewKey=''
   if(Phone.isReader()){
-   show('sync-center','同步与个人备份',`<div class="content devices sync-page">
+   show('sync-center','同步与备份',`<div class="content devices sync-page">
     <div id="sync-box"></div>${Background.link()}
-    <h3>${ic('hard-drive')}我的个人备份</h3>
-    <p>只保存我的收藏、步骤批注、实践记录和照片。公共菜谱由管理员维护，个人资料不会上传。</p>
-    <div class="cluster">${btn('sync-export','导出个人备份','download','primary')}${fileInput()}</div>
+    <h3>${ic('hard-drive')}本机备份</h3>
+    <p>保存旧版私人资料和未同步的分类、批注草稿。已同步的菜谱请在网页端备份。</p>
+    <div class="cluster">${btn('sync-export','导出本机备份','download','primary')}${fileInput()}</div>
     <div id="sync-progress" role="status"></div><div id="sync-previous"></div>
-    <p class="hint">备份是明文 JSON。换设备时，先以普通用户身份连接同一本公共菜谱，再从备份恢复。请在卸载或清除本机数据前另存一份。</p>
-    <h3>${ic('monitor')}公共菜谱来源</h3><code>${esc(Modes.source())}</code><p id="last-synced"></p>
+    <p class="hint">备份是明文 JSON。换设备时，先连接原菜谱本，再从备份恢复。请在卸载或清除本机数据前另存一份。</p>
+    <h3>${ic('monitor')}公共菜谱来源</h3><code>${esc(Modes.source())}</code>
     <div class="cluster">${Modes.cloud?Modes.link():`${token?btn('sync-unpair','断开配对','smartphone'):''}${changeComputer}`}</div>
     <div class="error" hidden></div></div>`)
   }else show('sync-center',Modes.solo?'本机备份':Modes.cloud?'云端同步与备份':'同步与手机备份',`<div class="content devices sync-page">
   <div id="sync-box"></div>${Background.link()}
   <h3>${ic('hard-drive')}${Modes.device?'本机独立备份':'手机独立备份'}</h3><p>离线也能导出。包含未同步的修改、封面、步骤注解、实践照片、分类、提示词和回收站，不含配对凭据和模型密钥。</p>
-  <div class="cluster">${btn('sync-export','导出备份','download','primary')}${fileInput()}</div>
+  <div class="cluster">${btn('sync-export','导出备份','download','primary')}${phoneView&&!Modes.solo?'':fileInput()}</div>
   <div id="sync-progress" role="status"></div><div id="sync-previous"></div>
   <p class="hint">备份为明文 JSON，请存放在安全位置。换机或卸载前请先导出，并另存到安全的位置。</p>
   ${Modes.device?`${Modes.backupText()}${Modes.cloud?'<h3>云端项目</h3><code>'+esc(Modes.source())+'</code><p id="last-synced"></p>':''}${Modes.card()}`:`<h3>${ic('monitor')}同步电脑</h3><code>${esc(Modes.source())}</code><p><span id="last-synced"></span>。视频解析需要电脑在线。</p>`}
-  <div class="cluster">${btn('sync-trash','回收站','trash-2')}${Modes.device?'':changeComputer}</div>
+  <div class="cluster">${phoneView?'':btn('sync-trash','回收站','trash-2')}${Modes.device?'':changeComputer}</div>
   <div class="error" hidden></div></div>`)
   refresh();Background.infoRequest();progress(sending?'备份导出中，请保持应用打开。':'')
-  Phone.hasPrevious().then(has=>{if(has&&$('#sync-previous'))$('#sync-previous').innerHTML=btn('sync-undo',Phone.isReader()?'切回上一份个人资料':Modes.device?'切回上一份本机副本':'切回上一份手机副本','refresh-cw','plain')}).catch(()=>{})
+  Phone.hasPrevious().then(has=>{if(has&&$('#sync-previous'))$('#sync-previous').innerHTML=btn('sync-undo',Phone.isReader()?'切回上一份本机备份':Modes.device?'切回上一份本机副本':'切回上一份手机副本','refresh-cw','plain')}).catch(()=>{})
  }
  function conflicts({items}){
-  return `<h3>两边都改过的内容</h3><p>仅需选择有冲突的部分，其他改动会自动合并。选择保留两份时，本机版本会另存为一道菜。</p>
+  return `<h3>两边都改过的内容</h3><p>仅需选择有冲突的部分，其他改动会自动合并。${Phone.isReader()?'如果对应步骤已删除，请先备份批注。':'选择保留两份时，本机版本会另存为一道菜。'}</p>
    <form id="sync-resolve">${items.map((row,i)=>`<fieldset><legend>${esc(row.label)}</legend>
     <p>上次同步　${esc(row.base)}</p>
-    ${[['local',Modes.cloud?'用本机的':'用手机的',row.local],['remote',Modes.cloud?'用云端的':'用电脑的',row.remote],...(row.both?[['both','保留两份','']]:[])].map(([key,name,value])=>`<label><input type="radio" name="answer${i}" value="${key}" required><span><b>${name}</b>${esc(value)}</span></label>`).join('')}</fieldset>`).join('')}
+    ${[['local',Modes.cloud?'用本机的':'用手机的',row.local],['remote',Modes.cloud?'用云端的':'用电脑的',row.remote],...(row.both&&!Phone.isReader()?[['both','保留两份','']]:[])].map(([key,name,value])=>`<label><input type="radio" name="answer${i}" value="${key}" required><span><b>${name}</b>${esc(value)}</span></label>`).join('')}</fieldset>`).join('')}
     ${btn('sync-resolve','确认选择并同步','check','primary')}</form>`
  }
  function recycle(){
@@ -148,7 +187,7 @@ const SyncUI=(()=>{
   const history=type==='backups',result=await network(type)
   restoreRevision=revision
   const contents=history?result.backups.map(item=>`<article class="sync-entry"><b>${item.kind==='daily'?'每日备份':'恢复前副本'} · ${esc(stamp(item.createdAt))}</b><small>${item.count} 道菜 · ${(item.size/1048576).toFixed(2)} MB</small>${withId('rollback',item.id,'恢复此版本')}</article>`)
-   :result.devices.map(item=>`<article class="sync-entry"><b>${esc(item.name)}</b><small>${item.role==='reader'?'普通用户':'管理员'} · 授权于 ${esc(stamp(item.createdAt))}</small>${withId('revoke',item.id,'撤销授权')}</article>`)
+   :result.devices.map(item=>`<article class="sync-entry"><b>${esc(item.name)}</b><small>授权于 ${esc(stamp(item.createdAt))}</small>${withId('revoke',item.id,'撤销授权')}</article>`)
   show('sync-'+type,history?'电脑自动备份':'长期授权设备',`<div class="content devices sync-page">
   <p>${history?'保留最近 30 天的备份。恢复前会再保存一份当前内容，手机需重新核对同步。':'仅显示勾选了「信任此设备」的设备。撤销授权会阻止后续同步，手机里已有的内容仍会保留。'}</p>
   ${result.warning?'<p role="alert">'+esc(result.warning)+'</p>':''}
@@ -226,7 +265,7 @@ const SyncUI=(()=>{
  }
  async function action(a,b){
   const id=b.dataset.id
-  if(Phone.isReader?.()&&!['sync-center','sync-unpair','sync-export','sync-load','sync-undo','sync-now','sync-pair','sync-replace'].includes(a))throw Error('普通用户不能操作公共菜谱。')
+  if(Phone.isReader?.()&&!['sync-center','sync-unpair','sync-export','sync-load','sync-undo','sync-now','sync-pair','sync-replace','sync-resolve'].includes(a))throw Error('请在网页端管理菜谱。')
   switch(a){
    case 'sync-center':return center()
    case 'sync-unpair':return Phone.unpair()
@@ -236,8 +275,8 @@ const SyncUI=(()=>{
    case 'sync-undo':return Phone.undo()
    case 'sync-now':return Phone.poll()
    case 'sync-pair':
-    if(Modes.cloud)return Modes.open(!Phone.isReader())
-    if(await ask('重新配对','输入电脑端的 8 位配对码。自己查看请用普通用户码，维护公共菜谱请用管理员码。两种身份的数据各自保存。','配对',false,'<input name="code" aria-label="配对码" required pattern="[0-9]{8}" inputmode="numeric" maxlength="8">'+pairFields()))
+    if(Modes.cloud)return Modes.open()
+    if(await ask('重新配对','请输入网页端「设备与存储」中的 8 位设备配对码。','配对',false,'<input name="code" aria-label="配对码" required pattern="[0-9]{8}" inputmode="numeric" maxlength="8">'+pairFields()))
      await repair($('#confirm input').value,confirmBox)
     return
    case 'sync-merge':
@@ -246,7 +285,7 @@ const SyncUI=(()=>{
     const {local,target}=Phone.state()
     if(!target||!local)return problem('菜谱本刚有变化，请重新核对。')
     if(Phone.isReader()){
-     if(await ask('更新本机公共菜谱？',target.reason+' 不会上传任何个人资料。','确认更新')){
+     if(await ask('更新本机公共菜谱？',target.reason+(local.pending.length?' 当前仍有未同步的批注或分类。请先导出备份，确认后会以对方版本替换当前副本。恢复原连接后可从本机备份找回。':' 旧版私人资料仍保存在本机。'),'确认更新')){
       if(Phone.state().target?.revision!==target.revision||Phone.state().local!==local)return problem('已发生变化，请重新核对。')
       return Phone.poll(null,'replace')
      }
@@ -300,5 +339,5 @@ const SyncUI=(()=>{
    await Phone.install(data)
   })
  })
- return {action,refresh,refreshTrash,tools,pairFields,start,received,center}
+ return {action,stateText,refresh,refreshTrash,tools,pairFields,start,received,center}
 })()
